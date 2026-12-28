@@ -132,6 +132,7 @@ fun SuperWhisperRoot(
     val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
 
     var pendingStartAfterPermission by remember { mutableStateOf(false) }
+    var pendingDictationAfterMic by remember { mutableStateOf(false) }
     var showOverlayPermissionDialog by remember { mutableStateOf(false) }
     var showAutoPasteDisclosureDialog by remember { mutableStateOf(false) }
 
@@ -152,14 +153,20 @@ fun SuperWhisperRoot(
     ) { granted ->
         homeViewModel.refreshPermissions()
         settingsViewModel.refreshPermissions()
-        scope.launch {
-            snackbarHostState.showSnackbar(
-                if (granted) {
-                    "Microphone permission granted for future real-audio capture."
-                } else {
-                    "Continuing with simulated waveforms (no microphone required)."
-                },
-            )
+        val shouldStart = pendingDictationAfterMic
+        pendingDictationAfterMic = false
+        if (granted && shouldStart) {
+            homeViewModel.startDictation()
+        } else {
+            scope.launch {
+                snackbarHostState.showSnackbar(
+                    if (granted) {
+                        "Microphone permission granted for offline dictation."
+                    } else {
+                        "Microphone permission is required for offline speech-to-text."
+                    },
+                )
+            }
         }
     }
 
@@ -274,8 +281,24 @@ fun SuperWhisperRoot(
                 composable(Routes.DICTATE) {
                     HomeScreen(
                         uiState = homeState,
-                        onTapToSpeak = { homeViewModel.toggleTapToSpeak() },
-                        onStartInlineDictation = { homeViewModel.startDictation() },
+                        onTapToSpeak = {
+                            val needsMic = homeState.dictationPhase == OverlayPhase.COLLAPSED ||
+                                homeState.dictationPhase == OverlayPhase.PREVIEW
+                            if (needsMic && !PermissionHelper.hasMicrophonePermission(context)) {
+                                pendingDictationAfterMic = true
+                                micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            } else {
+                                homeViewModel.toggleTapToSpeak()
+                            }
+                        },
+                        onStartInlineDictation = {
+                            if (!PermissionHelper.hasMicrophonePermission(context)) {
+                                pendingDictationAfterMic = true
+                                micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            } else {
+                                homeViewModel.startDictation()
+                            }
+                        },
                         onToggleFloatingMic = {
                             if (homeState.isServiceRunning) {
                                 homeViewModel.setFloatingServiceEnabled(false)

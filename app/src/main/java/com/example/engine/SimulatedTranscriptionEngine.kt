@@ -3,12 +3,17 @@ package com.example.engine
 import com.example.models.DictationDraft
 import com.example.models.TranscriptionSource
 import com.example.utils.TimeFormatter
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlin.math.abs
 import kotlin.math.sin
 
 class SimulatedTranscriptionEngine : TranscriptionEngine {
     override val engineName: String = "Simulated Engine"
     override val isSimulated: Boolean = true
+    override val modelState: StateFlow<ModelLoadState> =
+        MutableStateFlow<ModelLoadState>(ModelLoadState.Ready).asStateFlow()
 
     private var phraseCursor = 0
 
