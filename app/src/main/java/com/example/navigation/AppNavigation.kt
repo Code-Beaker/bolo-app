@@ -1,0 +1,679 @@
+package com.example.navigation
+
+import android.app.Activity
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.example.components.ReadyStatusIndicator
+import com.example.models.OverlayPhase
+import com.example.models.ThemeMode
+import com.example.screens.dictionary.DictionaryScreen
+import com.example.screens.dictionary.DictionaryViewModel
+import com.example.screens.home.HomeScreen
+import com.example.screens.home.HomeViewModel
+import com.example.screens.overlayconfig.OverlayConfigScreen
+import com.example.screens.settings.SettingsScreen
+import com.example.screens.settings.SettingsViewModel
+import com.example.ui.theme.LocalSuperWhisperExtras
+import com.example.ui.theme.SuperWhisperTheme
+import com.example.utils.PermissionHelper
+import kotlinx.coroutines.launch
+
+object Routes {
+    const val DICTATE = "dictate"
+    const val DICTIONARY = "dictionary"
+    const val SETTINGS = "settings"
+    const val OVERLAY_CONFIG = "overlay_config"
+}
+
+private data class EditorialTab(
+    val route: String,
+    val label: String,
+    val testTag: String,
+)
+
+private val editorialTabs = listOf(
+    EditorialTab(
+        route = Routes.DICTATE,
+        label = "Dictate",
+        testTag = "nav_dictate_tab",
+    ),
+    EditorialTab(
+        route = Routes.DICTIONARY,
+        label = "Dictionary",
+        testTag = "nav_dictionary_tab",
+    ),
+    EditorialTab(
+        route = Routes.SETTINGS,
+        label = "Settings",
+        testTag = "nav_settings_tab",
+    ),
+)
+
+@Composable
+fun SuperWhisperRoot(
+    homeViewModel: HomeViewModel = viewModel(),
+    dictionaryViewModel: DictionaryViewModel = viewModel(),
+    settingsViewModel: SettingsViewModel = viewModel(),
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val navController = rememberNavController()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
+    val dictionaryState by dictionaryViewModel.uiState.collectAsStateWithLifecycle()
+    val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
+
+    var pendingStartAfterPermission by remember { mutableStateOf(false) }
+    var showOverlayPermissionDialog by remember { mutableStateOf(false) }
+    var showAutoPasteDisclosureDialog by remember { mutableStateOf(false) }
+
+    val notificationLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        homeViewModel.refreshPermissions()
+        settingsViewModel.refreshPermissions()
+        if (!granted) {
+            scope.launch {
+                snackbarHostState.showSnackbar("Notification permission denied. Service can still run with limited status UI.")
+            }
+        }
+    }
+
+    val micLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        homeViewModel.refreshPermissions()
+        settingsViewModel.refreshPermissions()
+        scope.launch {
+            snackbarHostState.showSnackbar(
+                if (granted) {
+                    "Microphone permission granted for future real-audio capture."
+                } else {
+                    "Continuing with simulated waveforms (no microphone required)."
+                },
+            )
+        }
+    }
+
+    fun requestStartOverlayFlow() {
+        homeViewModel.refreshPermissions()
+        if (!PermissionHelper.canDrawOverlays(context)) {
+            showOverlayPermissionDialog = true
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !PermissionHelper.hasNotificationPermission(context)
+        ) {
+            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        val started = homeViewModel.setFloatingServiceEnabled(true)
+        if (started) {
+            scope.launch {
+                snackbarHostState.showSnackbar("Floating pill started — switch apps to try it!")
+            }
+        }
+    }
+
+    // Re-check overlay, notification, and mic permissions whenever returning from Android Settings
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                homeViewModel.refreshPermissions()
+                settingsViewModel.refreshPermissions()
+                if (pendingStartAfterPermission && PermissionHelper.canDrawOverlays(context)) {
+                    pendingStartAfterPermission = false
+                    requestStartOverlayFlow()
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // Surface any runtime overlay service error cleanly
+    LaunchedEffect(homeState.lastError) {
+        homeState.lastError?.let { err ->
+            snackbarHostState.showSnackbar(err)
+            homeViewModel.clearError()
+        }
+    }
+
+    SuperWhisperTheme(themeMode = settingsState.preferences.themeMode) {
+        val extras = LocalSuperWhisperExtras.current
+        val isDarkActive = when (settingsState.preferences.themeMode) {
+            ThemeMode.DARK -> true
+            ThemeMode.LIGHT -> false
+            ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        }
+        val view = LocalView.current
+        if (!view.isInEditMode) {
+            SideEffect {
+                val window = (view.context as? Activity)?.window ?: return@SideEffect
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !isDarkActive
+                controller.isAppearanceLightNavigationBars = !isDarkActive
+            }
+        }
+        val navBackStackEntry by navController.currentBackStackEntryAsState()
+        val currentRoute = navBackStackEntry?.destination?.route
+        val showEditorialChrome = currentRoute in editorialTabs.map { it.route }
+
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = MaterialTheme.colorScheme.background,
+            contentWindowInsets = WindowInsets.safeDrawing,
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            topBar = {
+                if (showEditorialChrome) {
+                    val statusLabel = when {
+                        homeState.dictationPhase == OverlayPhase.RECORDING -> "Recording"
+                        homeState.isServiceRunning -> "Live"
+                        else -> "Ready"
+                    }
+                    val statusColor = when {
+                        homeState.dictationPhase == OverlayPhase.RECORDING -> extras.statusStop
+                        else -> extras.statusReady
+                    }
+
+                    EditorialTopHeaderAndTabs(
+                        title = "SuperWhisper",
+                        statusLabel = statusLabel,
+                        statusColor = statusColor,
+                        isDarkActive = isDarkActive,
+                        onToggleTheme = {
+                            val next = if (isDarkActive) ThemeMode.LIGHT else ThemeMode.DARK
+                            settingsViewModel.setThemeMode(next)
+                        },
+                        currentRoute = currentRoute,
+                        onSelectRoute = { route ->
+                            navController.navigate(route) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                    )
+                }
+            },
+        ) { innerPadding ->
+            NavHost(
+                navController = navController,
+                startDestination = Routes.DICTATE,
+                modifier = Modifier.padding(innerPadding),
+            ) {
+                composable(Routes.DICTATE) {
+                    HomeScreen(
+                        uiState = homeState,
+                        onTapToSpeak = { homeViewModel.toggleTapToSpeak() },
+                        onStartInlineDictation = { homeViewModel.startDictation() },
+                        onToggleFloatingMic = {
+                            if (homeState.isServiceRunning) {
+                                homeViewModel.setFloatingServiceEnabled(false)
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("Floating pill stopped.")
+                                }
+                            } else {
+                                requestStartOverlayFlow()
+                            }
+                        },
+                        onOpenOverlayConfig = {
+                            navController.navigate(Routes.OVERLAY_CONFIG) {
+                                launchSingleTop = true
+                            }
+                        },
+                        onCopyText = { text ->
+                            if (homeViewModel.copyText(text)) {
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("Copied to clipboard")
+                                }
+                            }
+                        },
+                        onDeleteHistory = { entry ->
+                            homeViewModel.deleteHistoryEntry(entry)
+                            scope.launch {
+                                val res = snackbarHostState.showSnackbar(
+                                    message = "Transcription deleted",
+                                    actionLabel = "Undo",
+                                    duration = SnackbarDuration.Short,
+                                )
+                                if (res == SnackbarResult.ActionPerformed) {
+                                    homeViewModel.undoDeleteHistory()
+                                }
+                            }
+                        },
+                        onHistoryQueryChange = { homeViewModel.updateHistoryQuery(it) },
+                        onSelectHistoryEntry = { homeViewModel.selectHistoryEntry(it) },
+                        onTestPadChange = { homeViewModel.updateTestPad(it) },
+                        onPasteTestPad = {
+                            val pasted = homeViewModel.pasteFromClipboard()
+                            scope.launch {
+                                snackbarHostState.showSnackbar(
+                                    if (pasted) "Pasted from clipboard" else "Clipboard is empty",
+                                )
+                            }
+                        },
+                        onClearTestPad = { homeViewModel.clearTestPad() },
+                        onPauseResumeDictation = { homeViewModel.togglePause() },
+                        onStopDictation = { homeViewModel.stopDictation() },
+                        onInsertToTestPad = { text ->
+                            homeViewModel.insertDraftToTestPad(text)
+                            scope.launch {
+                                snackbarHostState.showSnackbar("Inserted into Test Pad & copied")
+                            }
+                        },
+                        onDismissDictation = { homeViewModel.dismissDictation() },
+                    )
+                }
+
+                composable(Routes.DICTIONARY) {
+                    DictionaryScreen(
+                        uiState = dictionaryState,
+                        onHotwordsChange = { dictionaryViewModel.updateHotwords(it) },
+                        onContextPromptChange = { dictionaryViewModel.updateContextPrompt(it) },
+                        onSaveContextChanges = {
+                            dictionaryViewModel.saveContextChanges()
+                            scope.launch {
+                                snackbarHostState.showSnackbar("Dictionary saved")
+                            }
+                        },
+                        onSelectRow = { dictionaryViewModel.selectRow(it) },
+                        onAddClick = { dictionaryViewModel.openAddDialog() },
+                        onEditRow = { dictionaryViewModel.openEditDialog(it) },
+                        onRemoveSelected = {
+                            val removed = dictionaryViewModel.removeSelectedReplacement()
+                            if (removed != null) {
+                                scope.launch {
+                                    val res = snackbarHostState.showSnackbar(
+                                        message = "Removed \"${removed.term}\"",
+                                        actionLabel = "Undo",
+                                        duration = SnackbarDuration.Short,
+                                    )
+                                    if (res == SnackbarResult.ActionPerformed) {
+                                        dictionaryViewModel.undoRemove()
+                                    }
+                                }
+                            }
+                        },
+                        onSaveReplacement = { heard, replaceWith ->
+                            dictionaryViewModel.saveReplacement(heard, replaceWith)
+                        },
+                        onDismissDialog = { dictionaryViewModel.dismissDialog() },
+                    )
+                }
+
+                composable(Routes.SETTINGS) {
+                    SettingsScreen(
+                        uiState = settingsState,
+                        onOpenOverlayConfig = {
+                            navController.navigate(Routes.OVERLAY_CONFIG) {
+                                launchSingleTop = true
+                            }
+                        },
+                        onLoadModel = { model ->
+                            settingsViewModel.loadWhisperModel(model) {
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("Active model preference set to ${model.id}")
+                                }
+                            }
+                        },
+                        onThemeSelected = { settingsViewModel.setThemeMode(it) },
+                        onLanguageSelected = { settingsViewModel.setDefaultLanguage(it) },
+                        onMicModeSelected = { settingsViewModel.setMicPermissionMode(it) },
+                        onAutoPasteOnStopChanged = { settingsViewModel.setAutoPasteOnStop(it) },
+                        onHapticsChanged = { settingsViewModel.setHapticFeedback(it) },
+                        onAutoSaveChanged = { settingsViewModel.setAutoSaveHistory(it) },
+                    )
+                }
+
+                composable(Routes.OVERLAY_CONFIG) {
+                    OverlayConfigScreen(
+                        preferences = settingsState.preferences,
+                        permissions = settingsState.permissions,
+                        isServiceRunning = settingsState.isServiceRunning,
+                        onBack = { navController.popBackStack() },
+                        onToggleOverlay = { enable ->
+                            if (enable) {
+                                requestStartOverlayFlow()
+                            } else {
+                                settingsViewModel.setFloatingServiceEnabled(false)
+                            }
+                        },
+                        onStartService = { requestStartOverlayFlow() },
+                        onStopService = {
+                            settingsViewModel.setFloatingServiceEnabled(false)
+                            scope.launch {
+                                snackbarHostState.showSnackbar("Floating pill service stopped.")
+                            }
+                        },
+                        onRequestOverlayPermission = {
+                            pendingStartAfterPermission = true
+                            runCatching {
+                                context.startActivity(PermissionHelper.createOverlaySettingsIntent(context))
+                            }.onFailure {
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("Could not open overlay permission settings.")
+                                }
+                            }
+                        },
+                        onRequestNotificationPermission = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        },
+                        onRequestMicPermission = {
+                            micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        },
+                        onRequestAutoPastePermission = {
+                            showAutoPasteDisclosureDialog = true
+                        },
+                        onAutoPasteOnStopChanged = {
+                            settingsViewModel.setAutoPasteOnStop(it)
+                        },
+                        onStyleSelected = { settingsViewModel.setOverlayStyle(it) },
+                        onDockSideSelected = { settingsViewModel.setDockSide(it) },
+                        onSizeSelected = { settingsViewModel.setButtonSize(it) },
+                    )
+                }
+            }
+        }
+
+        if (showOverlayPermissionDialog) {
+            AlertDialog(
+                onDismissRequest = { showOverlayPermissionDialog = false },
+                containerColor = MaterialTheme.colorScheme.surface,
+                title = {
+                    Text(
+                        text = "Allow Display Over Other Apps",
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                },
+                text = {
+                    Text(
+                        "SuperWhisper uses Android's overlay permission to show the draggable floating pill above your other apps. Return here after enabling it to start the service.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            showOverlayPermissionDialog = false
+                            pendingStartAfterPermission = true
+                            runCatching {
+                                context.startActivity(PermissionHelper.createOverlaySettingsIntent(context))
+                            }.onFailure {
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("Could not open overlay settings.")
+                                }
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.onBackground,
+                            contentColor = MaterialTheme.colorScheme.background,
+                        ),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("dialog_open_overlay_settings"),
+                    ) {
+                        Text("Open Settings")
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { showOverlayPermissionDialog = false },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text("Not Now", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                },
+            )
+        }
+
+        if (showAutoPasteDisclosureDialog) {
+            AlertDialog(
+                onDismissRequest = { showAutoPasteDisclosureDialog = false },
+                containerColor = MaterialTheme.colorScheme.surface,
+                title = {
+                    Text(
+                        text = "Enable Auto-Paste Helper",
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                },
+                text = {
+                    Text(
+                        "To paste transcribed text directly into other apps' input fields when you tap Stop or Insert, SuperWhisper uses Android's Accessibility Service.\n\n" +
+                            "• Only runs when you trigger Stop or Insert\n" +
+                            "• Never reads, logs, or stores screen content\n" +
+                            "• Strictly skips password fields\n\n" +
+                            "Find \"SuperWhisper Auto-Paste\" in Accessibility Settings and turn it on.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            showAutoPasteDisclosureDialog = false
+                            runCatching {
+                                context.startActivity(PermissionHelper.createAccessibilitySettingsIntent())
+                            }.onFailure {
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("Could not open Accessibility settings.")
+                                }
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.onBackground,
+                            contentColor = MaterialTheme.colorScheme.background,
+                        ),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("dialog_open_accessibility_settings"),
+                    ) {
+                        Text("Open Settings")
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { showAutoPasteDisclosureDialog = false },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text("Not Now", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun EditorialTopHeaderAndTabs(
+    title: String,
+    statusLabel: String,
+    statusColor: Color,
+    isDarkActive: Boolean,
+    onToggleTheme: () -> Unit,
+    currentRoute: String?,
+    onSelectRoute: (String) -> Unit,
+) {
+    val extras = LocalSuperWhisperExtras.current
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(
+                WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+            ),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 600.dp)
+                .padding(horizontal = 20.dp),
+        ) {
+            Spacer(Modifier.height(14.dp))
+
+            // Title row: SuperWhisper (serif) | Ready dot + Dark/Light toggle
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ReadyStatusIndicator(
+                        label = statusLabel,
+                        dotColor = statusColor,
+                    )
+
+                    val toggleShape = RoundedCornerShape(6.dp)
+                    Surface(
+                        shape = toggleShape,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clip(toggleShape)
+                            .clickable(onClick = onToggleTheme)
+                            .testTag("header_theme_toggle"),
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = if (isDarkActive) "Light" else "Dark",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            // 3-tab horizontal underline navigation: Dictate | Dictionary | Settings
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                editorialTabs.forEach { tab ->
+                    val selected = currentRoute == tab.route
+                    Column(
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clickable { onSelectRoute(tab.route) }
+                            .testTag(tab.testTag),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = tab.label,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            ),
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.onBackground
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .width(64.dp)
+                                .height(2.dp)
+                                .background(
+                                    if (selected) extras.accentTerracotta else Color.Transparent,
+                                ),
+                        )
+                    }
+                }
+            }
+        }
+
+        HorizontalDivider(color = extras.outlineSubtle)
+    }
+}

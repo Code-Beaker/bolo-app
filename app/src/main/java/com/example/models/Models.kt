@@ -1,0 +1,117 @@
+package com.example.models
+
+enum class OverlayStyle(val displayName: String, val shortLabel: String, val description: String) {
+    PILL(
+        displayName = "Pill Island",
+        shortLabel = "Pill Island",
+        description = "Compact waveform button that expands into a pill island with live waveform and stop button",
+    ),
+    CIRCULAR(
+        displayName = "Circular Orb",
+        shortLabel = "Orb",
+        description = "Compact circular microphone button",
+    ),
+    EDGE_HANDLE(
+        displayName = "Edge Handle",
+        shortLabel = "Handle",
+        description = "Slim translucent tab docked along the screen edge",
+    ),
+}
+
+enum class DockSide(val displayName: String) {
+    LEFT("Left"),
+    RIGHT("Right"),
+}
+
+enum class OverlaySize(val displayName: String, val scale: Float) {
+    COMPACT("Compact", 0.88f),
+    STANDARD("Standard", 1.0f),
+    LARGE("Large", 1.12f),
+}
+
+enum class ThemeMode(val displayName: String) {
+    LIGHT("Light"),
+    DARK("Dark"),
+    SYSTEM("System"),
+}
+
+enum class WhisperModelOption(val id: String, val displayLabel: String) {
+    TINY_EN("tiny.en", "tiny.en — Tiny (English) — fastest, lowest memory"),
+    BASE_EN("base.en", "base.en — Base (English) — balanced speed"),
+    SMALL_EN("small.en", "small.en — Small (English) — higher accuracy"),
+    MEDIUM_EN("medium.en", "medium.en — Medium (English) — high accuracy"),
+    LARGE_V3_TURBO("large-v3-turbo", "large-v3-turbo — Multilingual — best accuracy"),
+}
+
+enum class MicPermissionMode(val displayName: String, val description: String) {
+    SIMULATED_ONLY(
+        "Simulated only",
+        "Never ask for microphone access; use animated mock waveforms",
+    ),
+    OPTIONAL_MIC(
+        "Optional mic readiness",
+        "Allow granting mic permission for future real-audio capture",
+    ),
+}
+
+enum class TranscriptionSource(val label: String) {
+    OVERLAY("Overlay"),
+    IN_APP("In-App"),
+    SAMPLE("Sample"),
+}
+
+enum class DictationLanguage(val code: String, val displayName: String) {
+    ENGLISH("en-US", "English (US)"),
+    ENGLISH_UK("en-GB", "English (UK)"),
+    SPANISH("es-ES", "Spanish"),
+    FRENCH("fr-FR", "French"),
+    GERMAN("de-DE", "German"),
+    JAPANESE("ja-JP", "Japanese"),
+    HINDI("hi-IN", "Hindi"),
+}
+
+enum class OverlayPhase {
+    COLLAPSED,
+    RECORDING,
+    PAUSED,
+    PROCESSING,
+    PREVIEW,
+}
+
+const val DEFAULT_HOTWORDS =
+    "SuperWhisper, Jetpack Compose, TailwindCSS, OpenAI, Anthropic, ChatGPT, Claude, DeepSeek, GitHub"
+
+const val DEFAULT_CONTEXT_PROMPT =
+    "This is a technical discussion about building mobile Android apps with Jetpack Compose, Kotlin, local Whisper dictation, and TailwindCSS."
+
+data class AppPreferences(
+    val overlayEnabled: Boolean = false,
+    val overlayStyle: OverlayStyle = OverlayStyle.PILL,
+    val dockSide: DockSide = DockSide.RIGHT,
+    val buttonSize: OverlaySize = OverlaySize.STANDARD,
+    val themeMode: ThemeMode = ThemeMode.LIGHT,
+    val selectedWhisperModel: WhisperModelOption = WhisperModelOption.TINY_EN,
+    val hotwords: String = DEFAULT_HOTWORDS,
+    val contextPrompt: String = DEFAULT_CONTEXT_PROMPT,
+    val defaultLanguage: DictationLanguage = DictationLanguage.ENGLISH,
+    val micPermissionMode: MicPermissionMode = MicPermissionMode.OPTIONAL_MIC,
+    val hapticFeedbackEnabled: Boolean = true,
+    val autoSaveHistory: Boolean = true,
+    val autoPasteOnStop: Boolean = true,
+    val launchAtStartupUiOnly: Boolean = false,
+)
+
+data class DictationDraft(
+    val text: String,
+    val durationSeconds: Int,
+    val wordCount: Int,
+    val languageCode: String,
+    val source: TranscriptionSource,
+)
+
+data class PermissionStatus(
+    val overlayGranted: Boolean = false,
+    val notificationGranted: Boolean = true,
+    val microphoneGranted: Boolean = false,
+    val autoPasteEnabled: Boolean = false,
+)

@@ -1,0 +1,105 @@
+<resources>
+    <string name="app_name">SuperWhisper</string>
+    <string name="app_tagline">Your voice, your words.</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_history">History</string>
+    <string name="nav_dictionary">Dictionary</string>
+    <string name="nav_settings">Settings</string>
+    <string name="nav_overlay_config">Floating Mic</string>
+
+    <!-- Home -->
+    <string name="home_prototype_badge">PROTOTYPE · SIMULATED</string>
+    <string name="home_status_active">Floating Pill Active</string>
+    <string name="home_status_ready">Ready · Service Off</string>
+    <string name="home_status_needs_permission">Overlay Permission Needed</string>
+    <string name="home_tap_to_dictate">Tap to dictate</string>
+    <string name="home_metric_words">TOTAL WORDS</string>
+    <string name="home_metric_sessions">SESSIONS</string>
+    <string name="home_enable_floating">Enable Floating Mic</string>
+    <string name="home_disable_floating">Disable Floating Mic</string>
+    <string name="home_configure_overlay">Configure Pill</string>
+    <string name="home_test_pad_title">Quick Test Pad</string>
+    <string name="home_test_pad_hint">Dictate or paste clipboard text here to test insertion…</string>
+    <string name="home_test_pad_paste">Paste</string>
+    <string name="home_test_pad_clear">Clear</string>
+    <string name="home_test_pad_helper">Auto-pastes straight into this Test Pad. Enable Auto-Paste Helper in Floating Mic settings for other apps.</string>
+    <string name="home_recent_title">Recent Transcriptions</string>
+    <string name="home_view_all">View all</string>
+
+    <!-- Overlay Notification -->
+    <string name="notification_channel_name">Floating Microphone</string>
+    <string name="notification_channel_desc">Keeps the SuperWhisper floating pill available over other apps.</string>
+    <string name="notification_title">SuperWhisper is active</string>
+    <string name="notification_text">Tap the floating pill anywhere to start simulated dictation.</string>
+    <string name="notification_action_stop">Stop</string>
+
+    <!-- Overlay & Dictation -->
+    <string name="dictation_listening">Listening…</string>
+    <string name="dictation_paused">Paused</string>
+    <string name="dictation_processing">Finishing…</string>
+    <string name="dictation_ready">Preview ready</string>
+    <string name="dictation_simulated_note">Simulated audio waveform · No real speech engine</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_copied">Copied to clipboard</string>
+    <string name="action_insert">Insert</string>
+    <string name="action_insert_test_pad">Insert to Pad</string>
+    <string name="action_insert_clipboard_hint">Copied! Tap any text field and press Paste.</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_resume">Resume</string>
+    <string name="action_stop">Stop</string>
+    <string name="action_close">Close</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_back">Back</string>
+    <string name="action_grant">Grant</string>
+    <string name="action_granted">Granted</string>
+    <string name="action_optional">Optional</string>
+    <string name="action_start_service">Start Service</string>
+    <string name="action_stop_service">Stop Service</string>
+
+    <!-- History -->
+    <string name="history_search_hint">Search transcriptions…</string>
+    <string name="history_empty_title">No transcriptions yet</string>
+    <string name="history_empty_desc">Tap the microphone or use the floating pill to create your first entry.</string>
+    <string name="history_search_empty_title">No matching entries</string>
+    <string name="history_search_empty_desc">Try a different keyword or clear the search filter.</string>
+    <string name="history_deleted">Transcription deleted</string>
+
+    <!-- Overlay Config -->
+    <string name="config_title">Floating Mic</string>
+    <string name="config_subtitle">Customize how the overlay behaves above other apps.</string>
+    <string name="config_permission_overlay">Display over other apps</string>
+    <string name="config_permission_notifications">Foreground notification</string>
+    <string name="config_permission_mic">Microphone access</string>
+    <string name="config_permission_mic_desc">Optional for this prototype. Simulated waveforms work without it.</string>
+    <string name="config_permission_autopaste">Auto-paste into input fields</string>
+    <string name="config_permission_autopaste_desc">Opt-in Accessibility helper that pastes transcriptions into the focused text box.</string>
+    <string name="config_autopaste_on_stop">Auto-paste after stopping</string>
+    <string name="config_autopaste_on_stop_desc">Paste right when you tap Stop (in Test Pad or enabled apps)</string>
+    <string name="accessibility_service_label">SuperWhisper Auto-Paste</string>
+    <string name="accessibility_service_description">Allows SuperWhisper to paste your transcribed text directly into the currently focused non-password input field when you tap Stop or Insert. SuperWhisper does not read or store your screen content or keystrokes.</string>
+    <string name="config_preview_label">LIVE PREVIEW</string>
+    <string name="config_style_label">Overlay Style</string>
+    <string name="config_side_label">Edge Position</string>
+    <string name="config_size_label">Size</string>
+    <string name="config_keyboard_note">Android requires an opt-in Accessibility Service to paste into other apps\' input fields. SuperWhisper\'s Auto-Paste Helper only runs on Stop or Insert and skips password fields. Clipboard paste always works as a fallback.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_section_overlay">Floating Button</string>
+    <string name="settings_section_appearance">Appearance &amp; Language</string>
+    <string name="settings_section_behavior">Microphone &amp; Feedback</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_haptics">Haptic feedback</string>
+    <string name="settings_haptics_desc">Subtle ticks on start, stop, copy, and edge snap</string>
+    <string name="settings_autosave">Auto-save to history</string>
+    <string name="settings_autosave_desc">Store every completed preview locally</string>
+    <string name="settings_launch_startup">Launch at startup</string>
+    <string name="settings_launch_startup_desc">UI preference only in this prototype</string>
+    <string name="settings_about_title">SuperWhisper Prototype</string>
+    <string name="settings_about_desc">Minimalist voice typing companion designed for rapid dictation workflows. Simulated engine ready for offline Whisper integration.</string>
+    <string name="settings_version_label">Version</string>
+</resources>

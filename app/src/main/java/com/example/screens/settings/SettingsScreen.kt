@@ -1,0 +1,598 @@
+package com.example.screens.settings
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
+import com.example.components.EditorialCard
+import com.example.models.DictationLanguage
+import com.example.models.MicPermissionMode
+import com.example.models.ThemeMode
+import com.example.models.WhisperModelOption
+import com.example.ui.theme.JetBrainsMono
+import com.example.ui.theme.LocalSuperWhisperExtras
+
+@Composable
+fun SettingsScreen(
+    uiState: SettingsUiState,
+    onOpenOverlayConfig: () -> Unit,
+    onLoadModel: (WhisperModelOption) -> Unit,
+    onThemeSelected: (ThemeMode) -> Unit,
+    onLanguageSelected: (DictationLanguage) -> Unit,
+    onMicModeSelected: (MicPermissionMode) -> Unit,
+    onAutoPasteOnStopChanged: (Boolean) -> Unit,
+    onHapticsChanged: (Boolean) -> Unit,
+    onAutoSaveChanged: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val extras = LocalSuperWhisperExtras.current
+    val prefs = uiState.preferences
+
+    var pendingModel by remember(prefs.selectedWhisperModel) {
+        mutableStateOf(prefs.selectedWhisperModel)
+    }
+    var modelMenuExpanded by remember { mutableStateOf(false) }
+    var showLanguageDialog by remember { mutableStateOf(false) }
+    var showMicModeDialog by remember { mutableStateOf(false) }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 600.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            // Card 1: Whisper model (UI preference only, matches Screenshot 3)
+            item {
+                EditorialCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = "Whisper model",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "UI preference only in this prototype. Choose which local model profile to keep selected.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = extras.textTertiary,
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(modifier = Modifier.weight(1f)) {
+                                val shape = RoundedCornerShape(8.dp)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .clip(shape)
+                                        .background(MaterialTheme.colorScheme.surface)
+                                        .border(1.dp, MaterialTheme.colorScheme.outline, shape)
+                                        .clickable { modelMenuExpanded = true }
+                                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                                        .testTag("settings_model_dropdown"),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = pendingModel.displayLabel,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                                        contentDescription = "Choose model",
+                                        tint = extras.textTertiary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+
+                                DropdownMenu(
+                                    expanded = modelMenuExpanded,
+                                    onDismissRequest = { modelMenuExpanded = false },
+                                    containerColor = MaterialTheme.colorScheme.surface,
+                                ) {
+                                    WhisperModelOption.entries.forEach { option ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = option.displayLabel,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                )
+                                            },
+                                            onClick = {
+                                                pendingModel = option
+                                                modelMenuExpanded = false
+                                            },
+                                            trailingIcon = if (option == pendingModel) {
+                                                {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.Check,
+                                                        contentDescription = null,
+                                                        tint = extras.accentTerracotta,
+                                                        modifier = Modifier.size(16.dp),
+                                                    )
+                                                }
+                                            } else {
+                                                null
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+
+                            OutlinedButton(
+                                onClick = { onLoadModel(pendingModel) },
+                                enabled = !uiState.isLoadingModel,
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surface,
+                                    contentColor = MaterialTheme.colorScheme.onSurface,
+                                ),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("settings_load_model_button"),
+                            ) {
+                                if (uiState.isLoadingModel) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                        color = extras.accentTerracotta,
+                                    )
+                                } else {
+                                    Text(
+                                        text = "Load model",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = "Active model: ${prefs.selectedWhisperModel.id}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = extras.textTertiary,
+                        )
+                    }
+                }
+            }
+
+            // Card 2: Appearance (matches Screenshot 3)
+            item {
+                EditorialCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = "Appearance",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "Choose light, dark, or follow your Android system preference.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = extras.textTertiary,
+                        )
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            ThemeMode.entries.forEach { mode ->
+                                val selected = prefs.themeMode == mode
+                                val shape = RoundedCornerShape(8.dp)
+                                Surface(
+                                    shape = shape,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onBackground
+                                    } else {
+                                        MaterialTheme.colorScheme.surface
+                                    },
+                                    border = if (selected) {
+                                        null
+                                    } else {
+                                        BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                    },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .clip(shape)
+                                        .clickable { onThemeSelected(mode) }
+                                        .testTag("settings_theme_${mode.name.lowercase()}"),
+                                ) {
+                                    Box(
+                                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = mode.displayName,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = if (selected) {
+                                                MaterialTheme.colorScheme.background
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Card 3: Floating mic & dictation behavior
+            item {
+                EditorialCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 6.dp),
+                        ) {
+                            Text(
+                                text = "Floating mic",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+
+                        SettingsActionRow(
+                            title = "Overlay configuration",
+                            value = if (uiState.isServiceRunning) "Live" else prefs.overlayStyle.shortLabel,
+                            valueColor = if (uiState.isServiceRunning) extras.statusReady else extras.textTertiary,
+                            onClick = onOpenOverlayConfig,
+                            testTag = "settings_floating_prefs_row",
+                        )
+                        HorizontalDivider(color = extras.outlineSubtle)
+                        SettingsToggleRow(
+                            title = "Auto-paste after stopping",
+                            checked = prefs.autoPasteOnStop,
+                            onCheckedChange = onAutoPasteOnStopChanged,
+                            testTag = "settings_autopaste_switch",
+                        )
+                        HorizontalDivider(color = extras.outlineSubtle)
+                        SettingsActionRow(
+                            title = "Language",
+                            value = prefs.defaultLanguage.displayName,
+                            onClick = { showLanguageDialog = true },
+                            testTag = "settings_language_row",
+                        )
+                        HorizontalDivider(color = extras.outlineSubtle)
+                        SettingsActionRow(
+                            title = "Microphone",
+                            value = prefs.micPermissionMode.displayName,
+                            onClick = { showMicModeDialog = true },
+                            testTag = "settings_mic_mode_row",
+                        )
+                        HorizontalDivider(color = extras.outlineSubtle)
+                        SettingsToggleRow(
+                            title = "Haptic feedback",
+                            checked = prefs.hapticFeedbackEnabled,
+                            onCheckedChange = onHapticsChanged,
+                            testTag = "settings_haptics_switch",
+                        )
+                        HorizontalDivider(color = extras.outlineSubtle)
+                        SettingsToggleRow(
+                            title = "Auto-save history",
+                            checked = prefs.autoSaveHistory,
+                            onCheckedChange = onAutoSaveChanged,
+                            testTag = "settings_autosave_switch",
+                        )
+                    }
+                }
+            }
+
+            // Card 4: Environment key-value card (matches Screenshot 3)
+            item {
+                EditorialCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = "Environment",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        EnvironmentRow(
+                            label = "Floating pill",
+                            value = if (uiState.isServiceRunning) "running" else "stopped",
+                        )
+                        EnvironmentRow(
+                            label = "Auto-paste",
+                            value = if (uiState.permissions.autoPasteEnabled) {
+                                "AccessibilityService (enabled)"
+                            } else {
+                                "clipboard fallback"
+                            },
+                        )
+                        EnvironmentRow(
+                            label = "Dictionary",
+                            value = "${uiState.hotwordCount} hotwords · ${uiState.replacementRuleCount} rules",
+                        )
+                        EnvironmentRow(
+                            label = "Local DB",
+                            value = "Room v2 (superwhisper.db)",
+                        )
+                        EnvironmentRow(
+                            label = "Version",
+                            value = BuildConfig.VERSION_NAME,
+                        )
+                    }
+                }
+            }
+
+            item { Spacer(Modifier.height(12.dp)) }
+        }
+    }
+
+    if (showLanguageDialog) {
+        OptionPickerDialog(
+            title = "Language",
+            options = DictationLanguage.entries.map { it to it.displayName },
+            selected = prefs.defaultLanguage,
+            onSelect = {
+                onLanguageSelected(it)
+                showLanguageDialog = false
+            },
+            onDismiss = { showLanguageDialog = false },
+        )
+    }
+
+    if (showMicModeDialog) {
+        OptionPickerDialog(
+            title = "Microphone",
+            options = MicPermissionMode.entries.map { it to it.displayName },
+            selected = prefs.micPermissionMode,
+            onSelect = {
+                onMicModeSelected(it)
+                showMicModeDialog = false
+            },
+            onDismiss = { showMicModeDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun EnvironmentRow(
+    label: String,
+    value: String,
+) {
+    val extras = LocalSuperWhisperExtras.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(108.dp),
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMono),
+            color = extras.textTertiary,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun SettingsActionRow(
+    title: String,
+    value: String,
+    onClick: () -> Unit,
+    testTag: String,
+    valueColor: Color? = null,
+) {
+    val extras = LocalSuperWhisperExtras.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 12.dp)
+            .testTag(testTag),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+            color = valueColor ?: extras.textTertiary,
+        )
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = extras.textTertiary,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+}
+
+@Composable
+private fun SettingsToggleRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    testTag: String,
+) {
+    val extras = LocalSuperWhisperExtras.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clickable { onCheckedChange(!checked) }
+            .padding(horizontal = 18.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = Modifier.testTag(testTag),
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = MaterialTheme.colorScheme.background,
+                checkedTrackColor = MaterialTheme.colorScheme.onBackground,
+                uncheckedThumbColor = extras.textTertiary,
+                uncheckedTrackColor = extras.surfaceElevated,
+                uncheckedBorderColor = MaterialTheme.colorScheme.outline,
+            ),
+        )
+    }
+}
+
+@Composable
+private fun <T> OptionPickerDialog(
+    title: String,
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val extras = LocalSuperWhisperExtras.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                options.forEach { (value, label) ->
+                    val isSelected = value == selected
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (isSelected) extras.accentTerracottaContainer else Color.Transparent,
+                        border = if (isSelected) BorderStroke(1.dp, extras.accentTerracotta) else null,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onSelect(value) },
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    tint = extras.accentTerracotta,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text("Done", color = MaterialTheme.colorScheme.onSurface)
+            }
+        },
+    )
+}
