@@ -17,3 +17,7 @@ local.properties
 .env
 debug.keystore
 .android-preview/
+
+# Large downloaded offline STT binaries (fetch via README instructions)
+app/libs/*.aar
+app/src/main/assets/sherpa-onnx-whisper-*/

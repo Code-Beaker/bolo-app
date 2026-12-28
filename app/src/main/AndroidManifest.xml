@@ -8,6 +8,7 @@
     <!-- Foreground service keeping the floating pill alive independently -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 
     <!-- Android 13+ notification permission for the persistent foreground notification -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -45,7 +46,7 @@
             android:name=".services.FloatingOverlayService"
             android:enabled="true"
             android:exported="false"
-            android:foregroundServiceType="specialUse">
+            android:foregroundServiceType="specialUse|microphone">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="floating_voice_overlay" />
