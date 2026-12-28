@@ -2,6 +2,7 @@ package com.example.screens.setup
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,10 +36,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.engine.ModelDownloadState
 import com.example.engine.ModelDownloader
+import com.example.engine.SpeechModelBackend
 import com.example.ui.theme.LocalSuperWhisperExtras
 
 @Composable
 fun ModelSetupScreen(
+    selectedBackend: SpeechModelBackend,
+    onSelectBackend: (SpeechModelBackend) -> Unit,
     downloadState: ModelDownloadState,
     availableStorageBytes: Long,
     hasEnoughStorage: Boolean,
@@ -50,6 +54,7 @@ fun ModelSetupScreen(
     val isDownloading = downloadState is ModelDownloadState.Downloading
     val isVerifying = downloadState is ModelDownloadState.Verifying
     val isBusy = isDownloading || isVerifying
+    val totalBytes = selectedBackend.totalDownloadBytes
 
     Box(
         modifier = modifier
@@ -78,10 +83,63 @@ fun ModelSetupScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    text = "To keep the app lightweight, the Whisper base.en (int8) speech model is downloaded once to your device. Audio recording and transcription remain completely offline.",
+                    text = "Choose a speech model to download once to your device. Audio recording and transcription remain completely offline.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Select model",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = extras.textTertiary,
+                )
+                SpeechModelBackend.entries.forEach { backend ->
+                    val selected = backend == selectedBackend
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (selected) extras.accentTerracottaContainer else MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(
+                            width = if (selected) 1.5.dp else 1.dp,
+                            color = if (selected) extras.accentTerracotta else MaterialTheme.colorScheme.outline,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(enabled = !isBusy) { onSelectBackend(backend) }
+                            .testTag("setup_backend_${backend.id}"),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = backend.displayName,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = backend.subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Text(
+                                text = ModelDownloader.formatMb(backend.totalDownloadBytes),
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (selected) extras.accentTerracotta else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
             }
 
             Surface(
@@ -96,7 +154,7 @@ fun ModelSetupScreen(
                 ) {
                     InfoRow(
                         label = "Download size",
-                        value = ModelDownloader.formatMb(ModelDownloader.TOTAL_BYTES),
+                        value = ModelDownloader.formatMb(totalBytes),
                     )
                     InfoRow(
                         label = "Available space",
@@ -109,7 +167,7 @@ fun ModelSetupScreen(
                         style = MaterialTheme.typography.labelMedium,
                         color = extras.textTertiary,
                     )
-                    ModelDownloader.MODEL_FILES.forEach { file ->
+                    selectedBackend.files.forEach { file ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -138,7 +196,7 @@ fun ModelSetupScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = "Not enough free storage. Free up at least ${ModelDownloader.formatMb(ModelDownloader.REQUIRED_BYTES)} to download and verify the model.",
+                        text = "Not enough free storage. Free up at least ${ModelDownloader.formatMb(selectedBackend.requiredFreeBytes)} to download and verify the model.",
                         style = MaterialTheme.typography.bodySmall,
                         color = extras.statusStop,
                         modifier = Modifier.padding(14.dp),
@@ -152,7 +210,7 @@ fun ModelSetupScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = "You appear to be on mobile data or a metered network. Downloading requires ${ModelDownloader.formatMb(ModelDownloader.TOTAL_BYTES)}. Connect to Wi-Fi to avoid data charges.",
+                        text = "You appear to be on mobile data or a metered network. Downloading requires ${ModelDownloader.formatMb(totalBytes)}. Connect to Wi-Fi to avoid data charges.",
                         style = MaterialTheme.typography.bodySmall,
                         color = extras.statusWarning,
                         modifier = Modifier.padding(14.dp),
@@ -278,7 +336,7 @@ fun ModelSetupScreen(
                 isDownloading -> "Downloading…"
                 isVerifying -> "Verifying…"
                 downloadState is ModelDownloadState.Error -> "Retry Download"
-                else -> "Download Model (${ModelDownloader.formatMb(ModelDownloader.TOTAL_BYTES)})"
+                else -> "Download Model (${ModelDownloader.formatMb(totalBytes)})"
             }
 
             Button(

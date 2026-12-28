@@ -7,6 +7,9 @@ import com.example.data.PreferencesRepository
 import com.example.data.TranscriptionRepository
 import com.example.engine.ModelDownloader
 import com.example.engine.SherpaOnnxTranscriptionEngine
+import com.example.engine.SpeechModelBackend
+import com.example.engine.SwitchableTranscriptionEngine
+import com.example.engine.TinyAsrTranscriptionEngine
 import com.example.engine.TranscriptionEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,8 +28,21 @@ class AppContainer(application: Application) {
         PreferencesRepository(application)
     val modelDownloader: ModelDownloader =
         ModelDownloader(application, appScope)
-    val transcriptionEngine: TranscriptionEngine =
-        SherpaOnnxTranscriptionEngine(modelDownloader.modelDir, appScope)
+    val switchableEngine: SwitchableTranscriptionEngine = SwitchableTranscriptionEngine(
+        scope = appScope,
+        engines = mapOf(
+            SpeechModelBackend.WHISPER_BASE_EN to SherpaOnnxTranscriptionEngine(
+                modelDir = modelDownloader.dirFor(SpeechModelBackend.WHISPER_BASE_EN),
+                scope = appScope,
+            ),
+            SpeechModelBackend.TINYASR_EN_ES_IT_PT to TinyAsrTranscriptionEngine(
+                modelDir = modelDownloader.dirFor(SpeechModelBackend.TINYASR_EN_ES_IT_PT),
+                scope = appScope,
+            ),
+        ),
+        initialBackend = modelDownloader.selectedBackend.value,
+    )
+    val transcriptionEngine: TranscriptionEngine = switchableEngine
 
     init {
         if (modelDownloader.hasAllFiles()) {
