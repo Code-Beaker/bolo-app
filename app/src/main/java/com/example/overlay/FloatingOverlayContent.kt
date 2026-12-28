@@ -51,7 +51,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
@@ -133,25 +132,26 @@ fun FloatingOverlayContent(
             OverlayPhase.PROCESSING -> {
                 val extras = LocalSuperWhisperExtras.current
                 Surface(
-                    modifier = dragModifier.shadow(10.dp, RoundedCornerShape(999.dp)),
+                    modifier = dragModifier,
                     shape = RoundedCornerShape(999.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    shadowElevation = 0.dp,
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(15.dp),
+                            modifier = Modifier.size(13.dp),
                             strokeWidth = 2.dp,
                             color = extras.accentTerracotta,
                         )
                         Text(
                             text = "Transcribing…",
                             color = MaterialTheme.colorScheme.onSurface,
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.labelMedium,
                         )
                     }
                 }
@@ -189,21 +189,21 @@ private fun CollapsedOverlay(
             // Compact waveform icon button that expands into the pill island on tap
             Surface(
                 modifier = modifier
-                    .size((52 * scale).coerceAtLeast(48f).dp)
-                    .shadow(10.dp, CircleShape)
+                    .size((40 * scale).coerceAtLeast(36f).dp)
                     .clip(CircleShape)
                     .clickable(onClick = onTap)
                     .testTag("overlay_collapsed_pill"),
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.onBackground,
                 border = BorderStroke(1.dp, border),
+                shadowElevation = 0.dp,
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Rounded.GraphicEq,
                         contentDescription = "Open dictation pill",
                         tint = MaterialTheme.colorScheme.background,
-                        modifier = Modifier.size((24 * scale).coerceAtLeast(20f).dp),
+                        modifier = Modifier.size((18 * scale).coerceAtLeast(16f).dp),
                     )
                 }
             }
@@ -212,21 +212,21 @@ private fun CollapsedOverlay(
         OverlayStyle.CIRCULAR -> {
             Surface(
                 modifier = modifier
-                    .size((52 * scale).coerceAtLeast(48f).dp)
-                    .shadow(10.dp, CircleShape)
+                    .size((40 * scale).coerceAtLeast(36f).dp)
                     .clip(CircleShape)
                     .clickable(onClick = onTap)
                     .testTag("overlay_collapsed_orb"),
                 shape = CircleShape,
                 color = bg,
                 border = BorderStroke(1.dp, border),
+                shadowElevation = 0.dp,
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Rounded.Mic,
                         contentDescription = "Start voice dictation",
                         tint = fg,
-                        modifier = Modifier.size((22 * scale).coerceAtLeast(18f).dp),
+                        modifier = Modifier.size((18 * scale).coerceAtLeast(15f).dp),
                     )
                 }
             }
@@ -235,32 +235,32 @@ private fun CollapsedOverlay(
         OverlayStyle.EDGE_HANDLE -> {
             Surface(
                 modifier = modifier
-                    .shadow(8.dp, RoundedCornerShape(12.dp))
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .clickable(onClick = onTap)
                     .testTag("overlay_collapsed_handle"),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(10.dp),
                 color = bg,
                 border = BorderStroke(1.dp, border),
+                shadowElevation = 0.dp,
             ) {
                 Column(
                     modifier = Modifier
-                        .width((24 * scale).coerceAtLeast(22f).dp)
-                        .height((60 * scale).coerceAtLeast(52f).dp),
+                        .width((18 * scale).coerceAtLeast(16f).dp)
+                        .height((46 * scale).coerceAtLeast(40f).dp),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(
                         modifier = Modifier
-                            .width(4.dp)
-                            .height(24.dp)
+                            .width(3.dp)
+                            .height(18.dp)
                             .clip(RoundedCornerShape(99.dp))
                             .background(extras.accentTerracotta),
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(5.dp))
                     Box(
                         modifier = Modifier
-                            .size(5.dp)
+                            .size(4.dp)
                             .clip(CircleShape)
                             .background(extras.statusReady),
                     )
@@ -283,77 +283,73 @@ private fun ActiveRecordingPill(
     val extras = LocalSuperWhisperExtras.current
     Surface(
         modifier = modifier
-            .shadow(14.dp, RoundedCornerShape(999.dp))
             .testTag("overlay_recording_pill"),
         shape = RoundedCornerShape(999.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        shadowElevation = 0.dp,
     ) {
         Row(
             modifier = Modifier
-                .height((56 * scale).coerceAtLeast(52f).dp)
-                .padding(start = 10.dp, end = 6.dp),
+                .height((40 * scale).coerceAtLeast(36f).dp)
+                .padding(start = 8.dp, end = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             Icon(
                 imageVector = Icons.Rounded.DragIndicator,
                 contentDescription = "Drag floating pill",
                 tint = extras.textTertiary,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(13.dp),
             )
 
             Box(
                 modifier = Modifier
-                    .size(7.dp)
+                    .size(6.dp)
                     .clip(CircleShape)
                     .background(if (isPaused) extras.statusWarning else extras.statusStop),
             )
 
             AnimatedWaveform(
                 isActive = !isPaused,
-                barCount = 12,
+                barCount = 9,
                 accentStart = extras.accentTerracotta,
                 accentEnd = MaterialTheme.colorScheme.onSurface,
                 inactiveColor = extras.textTertiary,
                 modifier = Modifier
-                    .width((68 * scale).coerceAtLeast(58f).dp)
-                    .height(22.dp),
+                    .width((44 * scale).coerceAtLeast(38f).dp)
+                    .height(16.dp),
             )
 
             Text(
                 text = TimeFormatter.formatDuration(elapsedSeconds),
                 color = MaterialTheme.colorScheme.onSurface,
                 fontFamily = JetBrainsMono,
-                fontSize = 12.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
             )
 
-            IconButton(
-                onClick = onPauseResume,
-                modifier = Modifier.testTag("overlay_pause_resume_button"),
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(extras.surfaceElevated)
+                    .border(1.dp, extras.outlineSubtle, CircleShape)
+                    .clickable(onClick = onPauseResume)
+                    .testTag("overlay_pause_resume_button"),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(extras.surfaceElevated)
-                        .border(1.dp, extras.outlineSubtle, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = if (isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                        contentDescription = if (isPaused) "Resume recording" else "Pause recording",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+                Icon(
+                    imageVector = if (isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                    contentDescription = if (isPaused) "Resume recording" else "Pause recording",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(15.dp),
+                )
             }
 
             Box(
                 modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .size(36.dp)
+                    .size(28.dp)
                     .clip(CircleShape)
                     .background(extras.statusStop)
                     .clickable(onClick = onStop)
@@ -364,19 +360,23 @@ private fun ActiveRecordingPill(
                     imageVector = Icons.Rounded.Stop,
                     contentDescription = "Stop recording",
                     tint = Color.White,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(15.dp),
                 )
             }
 
-            IconButton(
-                onClick = onClose,
-                modifier = Modifier.testTag("overlay_close_button"),
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onClose)
+                    .testTag("overlay_close_button"),
+                contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
                     contentDescription = "Collapse overlay",
                     tint = extras.textTertiary,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(14.dp),
                 )
             }
         }
@@ -396,14 +396,14 @@ private fun OverlayPreviewCard(
     val extras = LocalSuperWhisperExtras.current
     Surface(
         modifier = modifier
-            .widthIn(min = 276.dp, max = 330.dp)
-            .shadow(16.dp, RoundedCornerShape(14.dp))
+            .widthIn(min = 248.dp, max = 300.dp)
             .testTag("overlay_preview_card"),
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        shadowElevation = 0.dp,
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -569,7 +569,7 @@ fun DragToCloseTarget(
                     width = 1.dp,
                     color = if (isTargeted) extras.statusStop else MaterialTheme.colorScheme.outline,
                 ),
-                shadowElevation = 6.dp,
+                shadowElevation = 0.dp,
             ) {
                 Text(
                     text = if (isTargeted) "Release to close" else "Drag here to close",
@@ -582,8 +582,7 @@ fun DragToCloseTarget(
             Box(
                 modifier = Modifier
                     .scale(targetScale)
-                    .size(58.dp)
-                    .shadow(if (isTargeted) 14.dp else 8.dp, CircleShape)
+                    .size(50.dp)
                     .clip(CircleShape)
                     .background(
                         if (isTargeted) {

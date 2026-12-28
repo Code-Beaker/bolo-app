@@ -392,13 +392,13 @@ class FloatingOverlayService : Service() {
             draftFlow.value = generated
             phaseFlow.value = OverlayPhase.PREVIEW
             if (generated.text.isNotBlank()) {
-                if (prefsFlow.value.autoPasteOnStop && PermissionHelper.isAutoPasteServiceEnabled(this@FloatingOverlayService)) {
-                    val result = com.example.services.TextPasteAccessibilityService.insertTextIntoFocusedField(
+                if (prefsFlow.value.autoPasteOnStop) {
+                    val result = TextPasteAccessibilityService.insertTextIntoFocusedFieldAsync(
                         this@FloatingOverlayService,
                         generated.text,
                     )
-                    showFeedback(com.example.services.TextPasteAccessibilityService.userMessageFor(result))
-                    if (result == com.example.services.PasteResult.PASTED || result == com.example.services.PasteResult.INSERTED) {
+                    showFeedback(TextPasteAccessibilityService.userMessageFor(result))
+                    if (result == PasteResult.PASTED || result == PasteResult.INSERTED) {
                         HapticHelper.perform(this@FloatingOverlayService, prefsFlow.value.hapticFeedbackEnabled, HapticHelper.Style.CONFIRM)
                     }
                 }
@@ -425,9 +425,14 @@ class FloatingOverlayService : Service() {
 
     private fun insertCurrentDraftIntoFocusedField() {
         val text = draftFlow.value?.text ?: return
-        val result = TextPasteAccessibilityService.insertTextIntoFocusedField(this, text)
-        HapticHelper.perform(this, prefsFlow.value.hapticFeedbackEnabled, HapticHelper.Style.CONFIRM)
-        showFeedback(TextPasteAccessibilityService.userMessageFor(result))
+        serviceScope.launch {
+            val result = TextPasteAccessibilityService.insertTextIntoFocusedFieldAsync(
+                this@FloatingOverlayService,
+                text,
+            )
+            HapticHelper.perform(this@FloatingOverlayService, prefsFlow.value.hapticFeedbackEnabled, HapticHelper.Style.CONFIRM)
+            showFeedback(TextPasteAccessibilityService.userMessageFor(result))
+        }
     }
 
     private fun copyCurrentDraft(message: String) {
