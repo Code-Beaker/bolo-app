@@ -391,8 +391,8 @@ fun DictionaryScreen(
                     enabled = uiState.hasUnsavedChanges,
                     shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.onBackground,
-                        contentColor = MaterialTheme.colorScheme.background,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
                         disabledContainerColor = extras.tableHeader,
                         disabledContentColor = extras.textTertiary,
                     ),
@@ -471,8 +471,8 @@ fun DictionaryScreen(
                     enabled = replaceWith.isNotBlank(),
                     shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.onBackground,
-                        contentColor = MaterialTheme.colorScheme.background,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
                     modifier = Modifier
                         .heightIn(min = 48.dp)

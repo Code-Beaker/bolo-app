@@ -19,6 +19,8 @@ import com.example.models.ThemeMode
 import com.example.overlay.OverlayRuntimeState
 import com.example.services.FloatingOverlayService
 import com.example.utils.PermissionHelper
+import com.example.utils.UpdateCheckResult
+import com.example.utils.UpdateChecker
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -35,6 +37,7 @@ data class SettingsUiState(
     val activeBackend: SpeechModelBackend = SpeechModelBackend.WHISPER_BASE_EN,
     val modelLoadState: ModelLoadState = ModelLoadState.NotDownloaded,
     val downloadedBackends: Set<SpeechModelBackend> = emptySet(),
+    val updateCheckResult: UpdateCheckResult = UpdateCheckResult.Idle,
 ) {
     val activeModelLabel: String
         get() = formatActiveModelLabel(activeBackend, modelLoadState)
@@ -58,6 +61,7 @@ data class SettingsUiState(
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
     private val container = (application as SuperWhisperApp).container
     private val _permissions = MutableStateFlow(PermissionHelper.snapshot(application))
+    private val _updateResult = MutableStateFlow<UpdateCheckResult>(UpdateCheckResult.Idle)
 
     val uiState: StateFlow<SettingsUiState> = combine(
         container.preferencesRepository.preferencesFlow,
@@ -66,6 +70,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         container.dictionaryRepository.allWords,
         container.modelDownloader.selectedBackend,
         container.transcriptionEngine.modelState,
+        _updateResult,
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         val prefs = values[0] as AppPreferences
@@ -75,6 +80,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         val rules = values[3] as List<com.example.data.DictionaryWordEntity>
         val backend = values[4] as SpeechModelBackend
         val loadState = values[5] as ModelLoadState
+        val updateResult = values[6] as UpdateCheckResult
 
         val hotwordsCount = prefs.hotwords
             .split(",")
@@ -93,6 +99,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             activeBackend = backend,
             modelLoadState = loadState,
             downloadedBackends = downloaded,
+            updateCheckResult = updateResult,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -118,6 +125,17 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             container.transcriptionEngine.warmUp()
         }
         onSwitched(alreadyDownloaded)
+    }
+
+    fun checkForUpdates(notifyIfAvailable: Boolean = true) {
+        if (_updateResult.value is UpdateCheckResult.Checking) return
+        viewModelScope.launch {
+            _updateResult.value = UpdateCheckResult.Checking
+            _updateResult.value = UpdateChecker.checkForUpdates(
+                context = getApplication(),
+                notifyIfAvailable = notifyIfAvailable,
+            )
+        }
     }
 
     fun setOverlayStyle(style: OverlayStyle) = viewModelScope.launch {
@@ -168,6 +186,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun setAutoPasteOnStop(enabled: Boolean) = viewModelScope.launch {
         container.preferencesRepository.setAutoPasteOnStop(enabled)
+    }
+
+    fun setMinimalRecordingPill(enabled: Boolean) = viewModelScope.launch {
+        container.preferencesRepository.setMinimalRecordingPill(enabled)
     }
 
     fun setLaunchAtStartupUiOnly(enabled: Boolean) = viewModelScope.launch {
