@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -54,6 +55,7 @@ import com.example.BuildConfig
 import com.example.components.EditorialCard
 import com.example.engine.ModelDownloader
 import com.example.engine.SpeechModelBackend
+import com.example.models.AccentColorOption
 import com.example.models.DictationLanguage
 import com.example.models.FontMode
 import com.example.models.MicPermissionMode
@@ -67,6 +69,7 @@ fun SettingsScreen(
     onSelectBackend: (SpeechModelBackend) -> Unit,
     onThemeSelected: (ThemeMode) -> Unit,
     onFontModeSelected: (FontMode) -> Unit,
+    onAccentColorSelected: (AccentColorOption) -> Unit,
     onLanguageSelected: (DictationLanguage) -> Unit,
     onMicModeSelected: (MicPermissionMode) -> Unit,
     onAutoPasteOnStopChanged: (Boolean) -> Unit,
@@ -354,6 +357,59 @@ fun SettingsScreen(
                                 }
                             }
                         }
+
+                        Spacer(Modifier.height(4.dp))
+                        HorizontalDivider(color = extras.outlineSubtle)
+                        Spacer(Modifier.height(2.dp))
+
+                        Text(
+                            text = "Accent color",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AccentColorOption.entries.forEach { option ->
+                                val selected = prefs.accentColor == option
+                                val swatchColor = Color(
+                                    if (extras.isDark) option.darkPrimary else option.lightPrimary,
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(swatchColor)
+                                        .border(
+                                            width = if (selected) 2.5.dp else 1.dp,
+                                            color = if (selected) {
+                                                MaterialTheme.colorScheme.onBackground
+                                            } else {
+                                                MaterialTheme.colorScheme.outline
+                                            },
+                                            shape = CircleShape,
+                                        )
+                                        .clickable { onAccentColorSelected(option) }
+                                        .testTag("settings_accent_${option.name.lowercase()}"),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (selected) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = option.displayName,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Text(
+                            text = "Selected: ${prefs.accentColor.displayName}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = extras.textTertiary,
+                        )
                     }
                 }
             }

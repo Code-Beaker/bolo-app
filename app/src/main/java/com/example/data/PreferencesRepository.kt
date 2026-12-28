@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.models.AccentColorOption
 import com.example.models.AppPreferences
 import com.example.models.DEFAULT_CONTEXT_PROMPT
 import com.example.models.DEFAULT_HOTWORDS
@@ -33,6 +34,7 @@ class PreferencesRepository(private val context: Context) {
         val BUTTON_SIZE = stringPreferencesKey("button_size")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val FONT_MODE = stringPreferencesKey("font_mode")
+        val ACCENT_COLOR = stringPreferencesKey("accent_color")
         val WHISPER_MODEL = stringPreferencesKey("whisper_model")
         val HOTWORDS = stringPreferencesKey("hotwords")
         val CONTEXT_PROMPT = stringPreferencesKey("context_prompt")
@@ -42,6 +44,7 @@ class PreferencesRepository(private val context: Context) {
         val AUTO_SAVE_HISTORY = booleanPreferencesKey("auto_save_history")
         val AUTO_PASTE_ON_STOP = booleanPreferencesKey("auto_paste_on_stop")
         val LAUNCH_AT_STARTUP_UI = booleanPreferencesKey("launch_at_startup_ui")
+        val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
 
     val preferencesFlow: Flow<AppPreferences> = context.superWhisperDataStore.data.map { prefs ->
@@ -57,6 +60,8 @@ class PreferencesRepository(private val context: Context) {
                 ?: ThemeMode.LIGHT,
             fontMode = FontMode.entries.firstOrNull { it.name == prefs[Keys.FONT_MODE] }
                 ?: FontMode.EDITORIAL,
+            accentColor = AccentColorOption.entries.firstOrNull { it.name == prefs[Keys.ACCENT_COLOR] }
+                ?: AccentColorOption.TERRACOTTA,
             selectedWhisperModel = WhisperModelOption.entries.firstOrNull {
                 it.id == prefs[Keys.WHISPER_MODEL]
             } ?: WhisperModelOption.TINY_EN,
@@ -72,6 +77,7 @@ class PreferencesRepository(private val context: Context) {
             autoSaveHistory = prefs[Keys.AUTO_SAVE_HISTORY] ?: true,
             autoPasteOnStop = prefs[Keys.AUTO_PASTE_ON_STOP] ?: true,
             launchAtStartupUiOnly = prefs[Keys.LAUNCH_AT_STARTUP_UI] ?: false,
+            hasCompletedOnboarding = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
         )
     }
 
@@ -97,6 +103,10 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setFontMode(mode: FontMode) {
         context.superWhisperDataStore.edit { it[Keys.FONT_MODE] = mode.name }
+    }
+
+    suspend fun setAccentColor(accent: AccentColorOption) {
+        context.superWhisperDataStore.edit { it[Keys.ACCENT_COLOR] = accent.name }
     }
 
     suspend fun setWhisperModel(model: WhisperModelOption) {
@@ -132,5 +142,9 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setLaunchAtStartupUiOnly(enabled: Boolean) {
         context.superWhisperDataStore.edit { it[Keys.LAUNCH_AT_STARTUP_UI] = enabled }
+    }
+
+    suspend fun setOnboardingCompleted(completed: Boolean) {
+        context.superWhisperDataStore.edit { it[Keys.ONBOARDING_COMPLETED] = completed }
     }
 }

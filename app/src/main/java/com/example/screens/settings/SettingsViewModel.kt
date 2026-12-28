@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.SuperWhisperApp
 import com.example.engine.ModelLoadState
 import com.example.engine.SpeechModelBackend
+import com.example.models.AccentColorOption
 import com.example.models.AppPreferences
 import com.example.models.DictationLanguage
 import com.example.models.DockSide
@@ -137,6 +138,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun setFontMode(mode: FontMode) = viewModelScope.launch {
         container.preferencesRepository.setFontMode(mode)
+    }
+
+    fun setAccentColor(accent: AccentColorOption) = viewModelScope.launch {
+        container.preferencesRepository.setAccentColor(accent)
     }
 
     fun toggleQuickTheme() {
