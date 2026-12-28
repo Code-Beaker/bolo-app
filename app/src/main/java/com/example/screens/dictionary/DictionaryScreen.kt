@@ -288,7 +288,9 @@ fun DictionaryScreen(
                             ) {
                                 Text(
                                     text = "No replacement rules yet. Tap Add to create one.",
-                                    style = SerifItalicEmptyStyle,
+                                    style = SerifItalicEmptyStyle.copy(
+                                        fontFamily = MaterialTheme.typography.titleLarge.fontFamily,
+                                    ),
                                     color = extras.textTertiary,
                                     textAlign = TextAlign.Center,
                                 )

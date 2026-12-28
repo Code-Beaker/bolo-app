@@ -64,7 +64,6 @@ import com.example.models.DictationDraft
 import com.example.models.OverlayPhase
 import com.example.models.OverlayStyle
 import com.example.ui.theme.LocalSuperWhisperExtras
-import com.example.ui.theme.PlusJakartaSans
 import com.example.utils.TimeFormatter
 
 @Composable
@@ -321,7 +320,7 @@ private fun ActiveRecordingPill(
             Text(
                 text = TimeFormatter.formatDuration(elapsedSeconds),
                 color = MaterialTheme.colorScheme.onSurface,
-                fontFamily = PlusJakartaSans,
+                fontFamily = MaterialTheme.typography.labelLarge.fontFamily,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
             )

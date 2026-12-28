@@ -12,6 +12,7 @@ import com.example.models.DEFAULT_CONTEXT_PROMPT
 import com.example.models.DEFAULT_HOTWORDS
 import com.example.models.DictationLanguage
 import com.example.models.DockSide
+import com.example.models.FontMode
 import com.example.models.MicPermissionMode
 import com.example.models.OverlaySize
 import com.example.models.OverlayStyle
@@ -31,6 +32,7 @@ class PreferencesRepository(private val context: Context) {
         val DOCK_SIDE = stringPreferencesKey("dock_side")
         val BUTTON_SIZE = stringPreferencesKey("button_size")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val FONT_MODE = stringPreferencesKey("font_mode")
         val WHISPER_MODEL = stringPreferencesKey("whisper_model")
         val HOTWORDS = stringPreferencesKey("hotwords")
         val CONTEXT_PROMPT = stringPreferencesKey("context_prompt")
@@ -53,6 +55,8 @@ class PreferencesRepository(private val context: Context) {
                 ?: OverlaySize.STANDARD,
             themeMode = ThemeMode.entries.firstOrNull { it.name == prefs[Keys.THEME_MODE] }
                 ?: ThemeMode.LIGHT,
+            fontMode = FontMode.entries.firstOrNull { it.name == prefs[Keys.FONT_MODE] }
+                ?: FontMode.EDITORIAL,
             selectedWhisperModel = WhisperModelOption.entries.firstOrNull {
                 it.id == prefs[Keys.WHISPER_MODEL]
             } ?: WhisperModelOption.TINY_EN,
@@ -89,6 +93,10 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setThemeMode(mode: ThemeMode) {
         context.superWhisperDataStore.edit { it[Keys.THEME_MODE] = mode.name }
+    }
+
+    suspend fun setFontMode(mode: FontMode) {
+        context.superWhisperDataStore.edit { it[Keys.FONT_MODE] = mode.name }
     }
 
     suspend fun setWhisperModel(model: WhisperModelOption) {

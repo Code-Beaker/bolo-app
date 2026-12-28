@@ -35,6 +35,11 @@ enum class ThemeMode(val displayName: String) {
     SYSTEM("System"),
 }
 
+enum class FontMode(val displayName: String) {
+    EDITORIAL("Bolo!"),
+    SYSTEM("System"),
+}
+
 enum class WhisperModelOption(val id: String, val displayLabel: String) {
     TINY_EN("tiny.en", "tiny.en — Tiny (English) — fastest, lowest memory"),
     BASE_EN("base.en", "base.en — Base (English) — balanced speed"),
@@ -90,6 +95,7 @@ data class AppPreferences(
     val dockSide: DockSide = DockSide.RIGHT,
     val buttonSize: OverlaySize = OverlaySize.STANDARD,
     val themeMode: ThemeMode = ThemeMode.LIGHT,
+    val fontMode: FontMode = FontMode.EDITORIAL,
     val selectedWhisperModel: WhisperModelOption = WhisperModelOption.TINY_EN,
     val hotwords: String = DEFAULT_HOTWORDS,
     val contextPrompt: String = DEFAULT_CONTEXT_PROMPT,
