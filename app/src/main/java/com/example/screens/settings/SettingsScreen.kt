@@ -57,7 +57,6 @@ import com.example.models.DictationLanguage
 import com.example.models.MicPermissionMode
 import com.example.models.ThemeMode
 import com.example.models.WhisperModelOption
-import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.LocalSuperWhisperExtras
 
 @Composable
@@ -445,7 +444,7 @@ private fun EnvironmentRow(
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMono),
+            style = MaterialTheme.typography.bodySmall,
             color = extras.textTertiary,
             modifier = Modifier.weight(1f),
         )
