@@ -80,6 +80,7 @@ import com.example.screens.dictionary.DictionaryViewModel
 import com.example.screens.home.HomeScreen
 import com.example.screens.home.HomeViewModel
 import com.example.screens.overlayconfig.OverlayConfigScreen
+import com.example.screens.onboarding.OnboardingScreen
 import com.example.screens.settings.SettingsScreen
 import com.example.screens.settings.SettingsViewModel
 import com.example.screens.setup.ModelSetupScreen
@@ -236,6 +237,7 @@ fun SuperWhisperRoot(
     SuperWhisperTheme(
         themeMode = settingsState.preferences.themeMode,
         fontMode = settingsState.preferences.fontMode,
+        accentColor = settingsState.preferences.accentColor,
     ) {
         val extras = LocalSuperWhisperExtras.current
         val isDarkActive = when (settingsState.preferences.themeMode) {
@@ -255,6 +257,39 @@ fun SuperWhisperRoot(
         val navBackStackEntry by navController.currentBackStackEntryAsState()
         val currentRoute = navBackStackEntry?.destination?.route
         val showEditorialChrome = currentRoute in editorialTabs.map { it.route }
+
+        if (!settingsState.preferences.hasCompletedOnboarding) {
+            OnboardingScreen(
+                permissions = settingsState.permissions,
+                onRequestMicPermission = {
+                    micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                },
+                onRequestOverlayPermission = {
+                    runCatching {
+                        context.startActivity(PermissionHelper.createOverlaySettingsIntent(context))
+                    }.onFailure {
+                        scope.launch {
+                            snackbarHostState.showSnackbar("Could not open overlay permission settings.")
+                        }
+                    }
+                },
+                onRequestAutoPastePermission = {
+                    runCatching {
+                        context.startActivity(PermissionHelper.createAccessibilitySettingsIntent())
+                    }.onFailure {
+                        scope.launch {
+                            snackbarHostState.showSnackbar("Could not open Accessibility settings.")
+                        }
+                    }
+                },
+                onFinish = {
+                    scope.launch {
+                        appContainer.preferencesRepository.setOnboardingCompleted(true)
+                    }
+                },
+            )
+            return@SuperWhisperTheme
+        }
 
         if (!isModelDownloaded) {
             ModelSetupScreen(
@@ -463,6 +498,7 @@ fun SuperWhisperRoot(
                         },
                         onThemeSelected = { settingsViewModel.setThemeMode(it) },
                         onFontModeSelected = { settingsViewModel.setFontMode(it) },
+                        onAccentColorSelected = { settingsViewModel.setAccentColor(it) },
                         onLanguageSelected = { settingsViewModel.setDefaultLanguage(it) },
                         onMicModeSelected = { settingsViewModel.setMicPermissionMode(it) },
                         onAutoPasteOnStopChanged = { settingsViewModel.setAutoPasteOnStop(it) },
