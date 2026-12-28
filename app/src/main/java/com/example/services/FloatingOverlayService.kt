@@ -319,6 +319,17 @@ class FloatingOverlayService : Service() {
     }
 
     private fun startRecording() {
+        if (appContainer.transcriptionEngine.modelState.value != com.example.engine.ModelLoadState.Ready) {
+            val msg = when (val s = appContainer.transcriptionEngine.modelState.value) {
+                com.example.engine.ModelLoadState.NotDownloaded -> "Download model in app first"
+                com.example.engine.ModelLoadState.Loading -> "Model loading…"
+                is com.example.engine.ModelLoadState.Error -> s.message
+                com.example.engine.ModelLoadState.Ready -> ""
+            }
+            OverlayRuntimeState.setRunning(running = true, error = msg)
+            showFeedback(msg)
+            return
+        }
         if (!PermissionHelper.hasMicrophonePermission(this)) {
             OverlayRuntimeState.setRunning(
                 running = true,
@@ -390,7 +401,6 @@ class FloatingOverlayService : Service() {
                 wordCount = com.example.utils.TimeFormatter.countWords(replacedText),
             )
             draftFlow.value = generated
-            phaseFlow.value = OverlayPhase.PREVIEW
             if (generated.text.isNotBlank()) {
                 if (prefsFlow.value.autoPasteOnStop) {
                     val result = TextPasteAccessibilityService.insertTextIntoFocusedFieldAsync(
@@ -401,6 +411,8 @@ class FloatingOverlayService : Service() {
                     if (result == PasteResult.PASTED || result == PasteResult.INSERTED) {
                         HapticHelper.perform(this@FloatingOverlayService, prefsFlow.value.hapticFeedbackEnabled, HapticHelper.Style.CONFIRM)
                     }
+                } else {
+                    ClipboardHelper.copyText(this@FloatingOverlayService, generated.text, showToast = false)
                 }
                 if (prefsFlow.value.autoSaveHistory) {
                     launch(Dispatchers.IO) {
@@ -408,6 +420,9 @@ class FloatingOverlayService : Service() {
                     }
                 }
             }
+            elapsedFlow.value = 0
+            phaseFlow.value = OverlayPhase.COLLAPSED
+            snapToSide(prefsFlow.value.dockSide)
         }
     }
 

@@ -127,6 +127,13 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun setFloatingServiceEnabled(enabled: Boolean): Boolean {
         val app = getApplication<Application>()
         return if (enabled) {
+            if (container.transcriptionEngine.modelState.value != com.example.engine.ModelLoadState.Ready) {
+                OverlayRuntimeState.setRunning(
+                    running = false,
+                    error = "Download and load the speech model before starting the floating pill.",
+                )
+                return false
+            }
             if (!PermissionHelper.canDrawOverlays(app)) {
                 false
             } else {

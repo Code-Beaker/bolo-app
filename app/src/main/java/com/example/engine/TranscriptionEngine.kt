@@ -5,6 +5,7 @@ import com.example.models.TranscriptionSource
 import kotlinx.coroutines.flow.StateFlow
 
 sealed interface ModelLoadState {
+    data object NotDownloaded : ModelLoadState
     data object Loading : ModelLoadState
     data object Ready : ModelLoadState
     data class Error(val message: String) : ModelLoadState

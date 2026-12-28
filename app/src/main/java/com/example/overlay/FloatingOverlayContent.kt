@@ -63,8 +63,8 @@ import com.example.models.AppPreferences
 import com.example.models.DictationDraft
 import com.example.models.OverlayPhase
 import com.example.models.OverlayStyle
-import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.LocalSuperWhisperExtras
+import com.example.ui.theme.PlusJakartaSans
 import com.example.utils.TimeFormatter
 
 @Composable
@@ -158,14 +158,11 @@ fun FloatingOverlayContent(
             }
 
             OverlayPhase.PREVIEW -> {
-                OverlayPreviewCard(
-                    draft = draft,
-                    feedbackBanner = feedbackBanner,
+                CollapsedOverlay(
+                    style = preferences.overlayStyle,
+                    scale = scale,
                     modifier = dragModifier,
-                    onCopy = onCopyDraft,
-                    onInsert = onInsertDraft,
-                    onRetry = onRetry,
-                    onClose = onCollapse,
+                    onTap = onStartRecording,
                 )
             }
         }
@@ -324,7 +321,7 @@ private fun ActiveRecordingPill(
             Text(
                 text = TimeFormatter.formatDuration(elapsedSeconds),
                 color = MaterialTheme.colorScheme.onSurface,
-                fontFamily = JetBrainsMono,
+                fontFamily = PlusJakartaSans,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
             )

@@ -9,12 +9,6 @@ on:
     branches:
       - main
   workflow_dispatch:
-    inputs:
-      include_model:
-        description: "Bundle Whisper base.en int8 model inside assets/"
-        required: false
-        type: boolean
-        default: true
 
 jobs:
   build-debug-apk:
@@ -23,7 +17,6 @@ jobs:
 
     env:
       SHERPA_VERSION: "2.0.4"
-      MODEL_DIR: "sherpa-onnx-whisper-base.en"
 
     steps:
       - name: Checkout repository
@@ -56,28 +49,6 @@ jobs:
           mkdir -p app/libs
           curl -sSL -o "app/libs/sherpa-onnx-${SHERPA_VERSION}.aar" \
             "https://github.com/k2-fsa/sherpa-onnx/releases/download/v${SHERPA_VERSION}/sherpa-onnx-${SHERPA_VERSION}.aar"
-
-      - name: Cache Whisper base.en int8 model
-        id: cache-model
-        if: github.event_name != 'workflow_dispatch' || inputs.include_model
-        uses: actions/cache@v4
-        with:
-          path: app/src/main/assets/${{ env.MODEL_DIR }}
-          key: sherpa-whisper-base-en-int8
-
-      - name: Download Whisper base.en int8 model
-        if: >-
-          (github.event_name != 'workflow_dispatch' || inputs.include_model) &&
-          steps.cache-model.outputs.cache-hit != 'true'
-        run: |
-          curl -sSL -o /tmp/whisper-base.en.tar.bz2 \
-            "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/${MODEL_DIR}.tar.bz2"
-          mkdir -p app/src/main/assets
-          tar -xjf /tmp/whisper-base.en.tar.bz2 -C app/src/main/assets \
-            "${MODEL_DIR}/base.en-encoder.int8.onnx" \
-            "${MODEL_DIR}/base.en-decoder.int8.onnx" \
-            "${MODEL_DIR}/base.en-tokens.txt"
-          rm -f /tmp/whisper-base.en.tar.bz2
 
       - name: Generate CI debug keystore
         run: |

@@ -43,6 +43,7 @@ data class HomeUiState(
     val elapsedSeconds: Int = 0,
     val activeDraft: DictationDraft? = null,
     val lastError: String? = null,
+    val isModelReady: Boolean = false,
 )
 
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
@@ -84,6 +85,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val phase = values[7] as OverlayPhase
         val elapsed = values[8] as Int
         val draft = values[9] as DictationDraft?
+        val isModelReady = container.transcriptionEngine.modelState.value ==
+            com.example.engine.ModelLoadState.Ready
 
         val trimmed = query.trim()
         val filtered = if (trimmed.isEmpty()) {
@@ -105,6 +108,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             elapsedSeconds = elapsed,
             activeDraft = draft,
             lastError = serviceStatus.lastError,
+            isModelReady = isModelReady,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -159,6 +163,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggleTapToSpeak() {
+        if (container.transcriptionEngine.modelState.value != com.example.engine.ModelLoadState.Ready) {
+            return
+        }
         when (_phase.value) {
             OverlayPhase.COLLAPSED,
             OverlayPhase.PREVIEW,
@@ -171,6 +178,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun startDictation() {
+        if (container.transcriptionEngine.modelState.value != com.example.engine.ModelLoadState.Ready) {
+            OverlayRuntimeState.setRunning(
+                running = uiState.value.isServiceRunning,
+                error = "Offline speech model is not ready yet.",
+            )
+            return
+        }
         processingJob?.cancel()
         _draft.value = null
         val startResult = container.transcriptionEngine.startRecording()
@@ -236,7 +250,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 wordCount = TimeFormatter.countWords(finalText),
             )
             _draft.value = draft
-            _phase.value = OverlayPhase.PREVIEW
             if (draft.text.isNotBlank()) {
                 ClipboardHelper.copyText(getApplication(), draft.text)
                 if (prefs.autoPasteOnStop) {
@@ -250,6 +263,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
             }
+            _elapsed.value = 0
+            _phase.value = OverlayPhase.COLLAPSED
         }
     }
 
@@ -281,6 +296,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun setFloatingServiceEnabled(enabled: Boolean): Boolean {
         val app = getApplication<Application>()
         return if (enabled) {
+            if (container.transcriptionEngine.modelState.value != com.example.engine.ModelLoadState.Ready) {
+                OverlayRuntimeState.setRunning(
+                    running = false,
+                    error = "Download and load the speech model before starting the floating pill.",
+                )
+                return false
+            }
             if (!PermissionHelper.canDrawOverlays(app)) {
                 false
             } else {

@@ -5,6 +5,7 @@ import com.example.data.AppDatabase
 import com.example.data.DictionaryRepository
 import com.example.data.PreferencesRepository
 import com.example.data.TranscriptionRepository
+import com.example.engine.ModelDownloader
 import com.example.engine.SherpaOnnxTranscriptionEngine
 import com.example.engine.TranscriptionEngine
 import kotlinx.coroutines.CoroutineScope
@@ -22,11 +23,15 @@ class AppContainer(application: Application) {
         DictionaryRepository(database.dictionaryDao())
     val preferencesRepository: PreferencesRepository =
         PreferencesRepository(application)
+    val modelDownloader: ModelDownloader =
+        ModelDownloader(application, appScope)
     val transcriptionEngine: TranscriptionEngine =
-        SherpaOnnxTranscriptionEngine(application, appScope)
+        SherpaOnnxTranscriptionEngine(modelDownloader.modelDir, appScope)
 
     init {
-        transcriptionEngine.warmUp()
+        if (modelDownloader.hasAllFiles()) {
+            transcriptionEngine.warmUp()
+        }
         appScope.launch {
             transcriptionRepository.seedIfEmpty()
             dictionaryRepository.seedIfEmpty()

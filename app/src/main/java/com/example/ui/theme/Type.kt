@@ -21,12 +21,6 @@ val PlusJakartaSans = FontFamily(
     Font(R.font.plus_jakarta_sans, FontWeight.Bold),
 )
 
-val JetBrainsMono = FontFamily(
-    Font(R.font.jetbrains_mono, FontWeight.Normal),
-    Font(R.font.jetbrains_mono, FontWeight.Medium),
-    Font(R.font.jetbrains_mono, FontWeight.SemiBold),
-)
-
 val SuperWhisperTypography = Typography(
     displaySmall = TextStyle(
         fontFamily = Newsreader,
@@ -99,7 +93,7 @@ val SuperWhisperTypography = Typography(
         letterSpacing = 0.4.sp,
     ),
     labelSmall = TextStyle(
-        fontFamily = JetBrainsMono,
+        fontFamily = PlusJakartaSans,
         fontWeight = FontWeight.Normal,
         fontSize = 11.sp,
         lineHeight = 14.sp,
@@ -108,7 +102,7 @@ val SuperWhisperTypography = Typography(
 )
 
 val MonoTimerStyle = TextStyle(
-    fontFamily = JetBrainsMono,
+    fontFamily = PlusJakartaSans,
     fontWeight = FontWeight.Medium,
     fontSize = 13.5.sp,
     lineHeight = 18.sp,
