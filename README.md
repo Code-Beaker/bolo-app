@@ -32,8 +32,9 @@ curl -sSL -o app/libs/sherpa-onnx-2.0.4.aar \
 
 ## License & Third-Party Notices
 
-This project is licensed under the [MIT License](LICENSE).
+This project is licensed under the [GNU General Public License v3.0 or later (GPL-3.0-or-later)](LICENSE).
 
+- [tinyasr](https://github.com/dkaraush/tinyasr) & [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) — GPL-3.0-or-later
 - [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) — Apache License 2.0
 - OpenAI Whisper `base.en` weights (via `csukuangfj/sherpa-onnx-whisper-base.en`) — MIT License
 - **Newsreader** & **Plus Jakarta Sans** fonts — SIL Open Font License 1.1
