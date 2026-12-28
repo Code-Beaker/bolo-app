@@ -1,0 +1,362 @@
+package com.example.screens.insights
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.example.components.EditorialCard
+import com.example.ui.theme.LocalSuperWhisperExtras
+import com.example.ui.theme.SerifItalicEmptyStyle
+import com.example.utils.TimeFormatter
+
+@Composable
+fun InsightsScreen(
+    stats: InsightsStats,
+    modifier: Modifier = Modifier,
+) {
+    val extras = LocalSuperWhisperExtras.current
+    val accent = MaterialTheme.colorScheme.primary
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 600.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            // Top summary grid
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    StatCard(
+                        label = "Total dictations",
+                        value = stats.totalDictations.toString(),
+                        modifier = Modifier.weight(1f),
+                    )
+                    StatCard(
+                        label = "Total words",
+                        value = stats.totalWords.toString(),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    StatCard(
+                        label = "Time spoken",
+                        value = TimeFormatter.formatDuration(stats.totalDurationSeconds),
+                        modifier = Modifier.weight(1f),
+                    )
+                    StatCard(
+                        label = "Day streak",
+                        value = if (stats.streakDays == 1) "1 day" else "${stats.streakDays} days",
+                        accentValue = stats.streakDays > 0,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
+            // Today snapshot
+            item {
+                EditorialCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = "Today",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = "Dictations recorded",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = "${stats.todayDictations}",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        HorizontalDivider(color = extras.outlineSubtle)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = "Words dictated",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = "${stats.todayWords}",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = accent,
+                            )
+                        }
+                        HorizontalDivider(color = extras.outlineSubtle)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = "Avg. words per dictation",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = "${stats.averageWordsPerDictation}",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Last 7 days daily bar chart
+            item {
+                EditorialCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Last 7 days",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "Daily word count across your local history.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = extras.textTertiary,
+                            )
+                        }
+
+                        if (stats.totalDictations == 0) {
+                            Text(
+                                text = "Start dictating to see your daily activity here.",
+                                style = SerifItalicEmptyStyle.copy(
+                                    fontFamily = MaterialTheme.typography.titleLarge.fontFamily,
+                                ),
+                                color = extras.textTertiary,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 18.dp),
+                                textAlign = TextAlign.Center,
+                            )
+                        } else {
+                            val maxWords = (stats.dailyPoints.maxOfOrNull { it.words } ?: 0).coerceAtLeast(1)
+                            val trackColor = extras.surfaceHigh
+                            Canvas(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(128.dp),
+                            ) {
+                                val count = stats.dailyPoints.size.coerceAtLeast(1)
+                                val slotW = size.width / count
+                                val barW = slotW * 0.48f
+                                val maxH = size.height - 6.dp.toPx()
+
+                                stats.dailyPoints.forEachIndexed { idx, pt ->
+                                    val x = idx * slotW + (slotW - barW) / 2f
+                                    // Background rail
+                                    drawRoundRect(
+                                        color = trackColor,
+                                        topLeft = Offset(x, 0f),
+                                        size = Size(barW, maxH),
+                                        cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                                    )
+                                    // Value bar
+                                    if (pt.words > 0) {
+                                        val h = (pt.words.toFloat() / maxWords * maxH).coerceAtLeast(8.dp.toPx())
+                                        drawRoundRect(
+                                            color = accent,
+                                            topLeft = Offset(x, maxH - h),
+                                            size = Size(barW, h),
+                                            cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                                        )
+                                    }
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                stats.dailyPoints.forEach { pt ->
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        Text(
+                                            text = pt.dayLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = extras.textTertiary,
+                                        )
+                                        Text(
+                                            text = "${pt.words}",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = if (pt.words > 0) FontWeight.SemiBold else FontWeight.Normal,
+                                            ),
+                                            color = if (pt.words > 0) {
+                                                MaterialTheme.colorScheme.onSurface
+                                            } else {
+                                                extras.textTertiary
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Source breakdown
+            item {
+                val totalSource = (stats.overlayCount + stats.inAppCount).coerceAtLeast(1)
+                EditorialCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            text = "Where you dictate",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        SourceRow(
+                            label = "Floating pill",
+                            count = stats.overlayCount,
+                            fraction = stats.overlayCount.toFloat() / totalSource,
+                        )
+                        SourceRow(
+                            label = "In-app mic",
+                            count = stats.inAppCount,
+                            fraction = stats.inAppCount.toFloat() / totalSource,
+                        )
+                    }
+                }
+            }
+
+            item { Spacer(Modifier.height(12.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun StatCard(
+    label: String,
+    value: String,
+    accentValue: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    EditorialCard(modifier = modifier) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.headlineMedium,
+                color = if (accentValue) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SourceRow(
+    label: String,
+    count: Int,
+    fraction: Float,
+) {
+    val extras = LocalSuperWhisperExtras.current
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = "$count",
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = extras.textTertiary,
+            )
+        }
+        LinearProgressIndicator(
+            progress = { fraction.coerceIn(0f, 1f) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(99.dp)),
+            color = MaterialTheme.colorScheme.primary,
+            trackColor = extras.surfaceHigh,
+        )
+    }
+}
