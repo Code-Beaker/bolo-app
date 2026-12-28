@@ -8,6 +8,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import com.example.utils.ClipboardHelper
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -63,77 +64,134 @@ class TextPasteAccessibilityService : AccessibilityService() {
 
     private fun performInsert(text: String): PasteResult {
         val target = findFocusedEditableNode() ?: return PasteResult.NO_FOCUSED_FIELD
+        runCatching { target.refresh() }
 
         if (target.isPassword) {
             return PasteResult.BLOCKED_PASSWORD
         }
 
-        // 1. Primary path: ACTION_PASTE respects cursor position, selection, and app undo stacks.
+        val beforeIsHint = isShowingHint(target)
+        val beforeText = if (beforeIsHint) "" else target.text?.toString().orEmpty()
+        val selStart = target.textSelectionStart
+        val selEnd = target.textSelectionEnd
+
+        // 1. Primary path: ACTION_PASTE respects cursor position, selection, WebViews, and undo stacks.
         val pasteActionSupported = target.actionList.any {
             it.id == AccessibilityNodeInfo.ACTION_PASTE
         }
-        if (pasteActionSupported && target.performAction(AccessibilityNodeInfo.ACTION_PASTE)) {
-            return PasteResult.PASTED
+        val pasteReportedSuccess = if (pasteActionSupported) {
+            target.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+        } else {
+            // Even if the node doesn't explicitly advertise ACTION_PASTE, try once before fallback.
+            target.performAction(AccessibilityNodeInfo.ACTION_PASTE)
         }
 
-        // Even if the node doesn't explicitly advertise ACTION_PASTE, try it once before fallback.
-        if (!pasteActionSupported && target.performAction(AccessibilityNodeInfo.ACTION_PASTE)) {
-            return PasteResult.PASTED
+        if (pasteReportedSuccess) {
+            // Some custom/Compose/WebView inputs return true from ACTION_PASTE without changing text.
+            val refreshed = runCatching { target.refresh() }.getOrDefault(false)
+            if (!refreshed) {
+                return PasteResult.PASTED
+            }
+            val afterIsHint = isShowingHint(target)
+            val afterText = if (afterIsHint) "" else target.text?.toString().orEmpty()
+            if (afterText != beforeText || (beforeText.isNotEmpty() && selStart != selEnd)) {
+                return PasteResult.PASTED
+            }
+            // Fall through to ACTION_SET_TEXT when ACTION_PASTE appears to be a no-op.
         }
 
-        // 2. Fallback path: ACTION_SET_TEXT appending to existing content if editable.
-        val existingRaw = target.text?.toString().orEmpty()
-        val isShowingHint = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            target.isShowingHintText
-        } else {
-            false
-        }
-        val currentText = if (isShowingHint) "" else existingRaw
-        val separator = if (currentText.isEmpty() || currentText.endsWith(" ") || currentText.endsWith("\n")) {
-            ""
-        } else {
-            " "
-        }
-        val combined = currentText + separator + text
+        // 2. Fallback path: cursor-aware ACTION_SET_TEXT.
+        val (combined, newCursor) = computeInsertedText(
+            existingText = beforeText,
+            selectionStart = selStart,
+            selectionEnd = selEnd,
+            newText = text,
+        )
 
         val args = Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, combined)
         }
         if (target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
             val selectionArgs = Bundle().apply {
-                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, combined.length)
-                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, combined.length)
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, newCursor)
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, newCursor)
             }
             target.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, selectionArgs)
             return PasteResult.INSERTED
         }
 
-        return PasteResult.NO_FOCUSED_FIELD
+        // If ACTION_PASTE returned true earlier (e.g. WebView that hides text from refresh), treat as pasted.
+        return if (pasteReportedSuccess) PasteResult.PASTED else PasteResult.NO_FOCUSED_FIELD
+    }
+
+    private fun isShowingHint(node: AccessibilityNodeInfo): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            node.isShowingHintText
+        } else {
+            false
+        }
     }
 
     private fun findFocusedEditableNode(): AccessibilityNodeInfo? {
-        // First check active window's input focus
-        rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { focused ->
-            if (focused.isEditable) return focused
+        // 1. Inspect the active window first (skip our own package when another app is visible).
+        rootInActiveWindow?.let { activeRoot ->
+            if (activeRoot.packageName?.toString() != packageName) {
+                findEditableInRoot(activeRoot)?.let { return it }
+            }
         }
 
-        // Fallback: inspect interactive application windows (skips our non-focusable overlay)
+        // 2. Inspect interactive application windows sorted by focus/active state and z-order.
         val appWindows = windows.orEmpty()
             .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
-            .sortedByDescending { it.isFocused || it.isActive }
+            .sortedWith(
+                compareByDescending<AccessibilityWindowInfo> { it.isFocused }
+                    .thenByDescending { it.isActive }
+                    .thenByDescending { it.layer },
+            )
 
         for (window in appWindows) {
             val root = window.root ?: continue
-            val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-            if (focused != null && focused.isEditable) {
-                return focused
-            }
+            if (root.packageName?.toString() == packageName) continue
+            findEditableInRoot(root)?.let { return it }
+        }
+
+        // 3. Final fallback: allow our own app's editable field (e.g., Test Pad) if no other app has focus.
+        rootInActiveWindow?.let { activeRoot ->
+            findEditableInRoot(activeRoot)?.let { return it }
         }
 
         return null
     }
 
+    private fun findEditableInRoot(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { focused ->
+            if (focused.isEditable) return focused
+            findFirstEditableDescendant(focused, requireFocused = false)?.let { return it }
+        }
+        return findFirstEditableDescendant(root, requireFocused = true)
+    }
+
+    private fun findFirstEditableDescendant(
+        node: AccessibilityNodeInfo?,
+        requireFocused: Boolean,
+        depth: Int = 0,
+    ): AccessibilityNodeInfo? {
+        if (node == null || depth > MAX_TRAVERSAL_DEPTH) return null
+        if (node.isEditable && (!requireFocused || node.isFocused)) {
+            return node
+        }
+        val childCount = node.childCount
+        for (i in 0 until childCount) {
+            val child = node.getChild(i) ?: continue
+            findFirstEditableDescendant(child, requireFocused, depth + 1)?.let { return it }
+        }
+        return null
+    }
+
     companion object {
+        private const val MAX_TRAVERSAL_DEPTH = 24
+        private const val CLIPBOARD_PROPAGATION_DELAY_MS = 80L
+
         @Volatile
         private var serviceRef: WeakReference<TextPasteAccessibilityService>? = null
 
@@ -153,6 +211,47 @@ class TextPasteAccessibilityService : AccessibilityService() {
                 service.performInsert(text)
             } catch (_: Exception) {
                 PasteResult.NO_FOCUSED_FIELD
+            }
+        }
+
+        /**
+         * Copies [text] to the clipboard, waits briefly so the system clipboard commit
+         * propagates before [AccessibilityNodeInfo.ACTION_PASTE] fires, then inserts [text].
+         */
+        suspend fun insertTextIntoFocusedFieldAsync(context: Context, text: String): PasteResult {
+            if (text.isBlank()) return PasteResult.NO_FOCUSED_FIELD
+            ClipboardHelper.copyText(context, text, showToast = false)
+            val service = serviceRef?.get() ?: return PasteResult.SERVICE_DISABLED
+            delay(CLIPBOARD_PROPAGATION_DELAY_MS)
+            return try {
+                service.performInsert(text)
+            } catch (_: Exception) {
+                PasteResult.NO_FOCUSED_FIELD
+            }
+        }
+
+        internal fun computeInsertedText(
+            existingText: String,
+            selectionStart: Int,
+            selectionEnd: Int,
+            newText: String,
+        ): Pair<String, Int> {
+            val length = existingText.length
+            val hasValidSelection = selectionStart in 0..length && selectionEnd in 0..length
+            return if (hasValidSelection) {
+                val start = minOf(selectionStart, selectionEnd)
+                val end = maxOf(selectionStart, selectionEnd)
+                val prefix = existingText.substring(0, start)
+                val suffix = existingText.substring(end)
+                val needsLeadingSpace = prefix.isNotEmpty() && !prefix.last().isWhitespace()
+                val leading = if (needsLeadingSpace) " " else ""
+                val inserted = leading + newText
+                val combined = prefix + inserted + suffix
+                combined to (prefix.length + inserted.length)
+            } else {
+                val separator = if (existingText.isEmpty() || existingText.last().isWhitespace()) "" else " "
+                val combined = existingText + separator + newText
+                combined to combined.length
             }
         }
 
