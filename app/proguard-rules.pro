@@ -22,3 +22,6 @@
 
 # Keep sherpa-onnx JNI classes and fields
 -keep class com.k2fsa.sherpa.onnx.** { *; }
+
+# Keep TinyASR JNI bridge
+-keep class com.example.engine.TinyAsrNative { *; }

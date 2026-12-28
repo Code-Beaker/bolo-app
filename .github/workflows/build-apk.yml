@@ -50,6 +50,41 @@ jobs:
           curl -sSL -o "app/libs/sherpa-onnx-${SHERPA_VERSION}.aar" \
             "https://github.com/k2-fsa/sherpa-onnx/releases/download/v${SHERPA_VERSION}/sherpa-onnx-${SHERPA_VERSION}.aar"
 
+      - name: Cache libtinyasr_jni.so
+        id: cache-tinyasr
+        uses: actions/cache@v4
+        with:
+          path: app/src/main/jniLibs/arm64-v8a/libtinyasr_jni.so
+          key: tinyasr-jni-arm64-${{ hashFiles('native/tinyasr_jni.c') }}
+
+      - name: Build libtinyasr_jni.so (arm64-v8a)
+        if: steps.cache-tinyasr.outputs.cache-hit != 'true'
+        run: |
+          rustup target add aarch64-linux-android
+          NDK_DIR=$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -n 1)
+          if [ -z "$NDK_DIR" ]; then
+            SDKMANAGER=$(command -v sdkmanager || ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | tail -n 1)
+            "$SDKMANAGER" "ndk;28.2.13676358"
+            NDK_DIR="$ANDROID_HOME/ndk/28.2.13676358"
+          fi
+          TOOLCHAIN="$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          rm -rf /tmp/tinyasr
+          git clone --depth=1 --filter=blob:none --sparse https://github.com/dkaraush/tinyasr.git /tmp/tinyasr
+          git -C /tmp/tinyasr sparse-checkout set src include
+          CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TOOLCHAIN/aarch64-linux-android24-clang" \
+          CARGO_TARGET_AARCH64_LINUX_ANDROID_AR="$TOOLCHAIN/llvm-ar" \
+          CC_aarch64_linux_android="$TOOLCHAIN/aarch64-linux-android24-clang" \
+            cargo build --manifest-path /tmp/tinyasr/Cargo.toml --release --target aarch64-linux-android --features c-api
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          "$TOOLCHAIN/aarch64-linux-android24-clang" -shared -fPIC -O2 \
+            -I/tmp/tinyasr/include \
+            native/tinyasr_jni.c \
+            /tmp/tinyasr/target/aarch64-linux-android/release/libtinyasr.a \
+            -llog -lm -ldl -lc -pthread \
+            -Wl,--gc-sections -Wl,-z,max-page-size=16384 -Wl,--strip-all \
+            -o app/src/main/jniLibs/arm64-v8a/libtinyasr_jni.so
+          rm -rf /tmp/tinyasr
+
       - name: Generate CI debug keystore
         run: |
           if [ ! -f debug.keystore ]; then
