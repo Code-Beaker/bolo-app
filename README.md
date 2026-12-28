@@ -29,3 +29,11 @@ curl -sSL -o app/libs/sherpa-onnx-2.0.4.aar \
 
 - **First-launch model download:** `ModelDownloader` fetches `base.en-encoder.int8.onnx`, `base.en-decoder.int8.onnx`, and `base.en-tokens.txt` (`153.2 MB` total) from Hugging Face using standard JDK `HttpURLConnection`, supports resuming via `.part` files, checks free space & metered networks, and verifies SHA-256 checksums before renaming to `filesDir/model`.
 - **100% offline dictation:** `SherpaOnnxTranscriptionEngine` loads `OfflineRecognizer(assetManager = null, ...)` from absolute file paths once on `Dispatchers.IO`. Audio capture (`PcmAudioRecorder`, 16 kHz mono PCM16) and transcription never touch the network.
+
+## License & Third-Party Notices
+
+This project is licensed under the [MIT License](LICENSE).
+
+- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) — Apache License 2.0
+- OpenAI Whisper `base.en` weights (via `csukuangfj/sherpa-onnx-whisper-base.en`) — MIT License
+- **Newsreader** & **Plus Jakarta Sans** fonts — SIL Open Font License 1.1
