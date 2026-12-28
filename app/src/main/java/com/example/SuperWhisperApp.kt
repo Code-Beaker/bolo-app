@@ -49,7 +49,6 @@ class AppContainer(application: Application) {
             transcriptionEngine.warmUp()
         }
         appScope.launch {
-            transcriptionRepository.seedIfEmpty()
             dictionaryRepository.seedIfEmpty()
         }
     }
