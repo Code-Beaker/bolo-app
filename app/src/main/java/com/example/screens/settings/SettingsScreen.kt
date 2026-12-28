@@ -26,7 +26,6 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -53,18 +52,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.components.EditorialCard
+import com.example.engine.ModelDownloader
+import com.example.engine.SpeechModelBackend
 import com.example.models.DictationLanguage
+import com.example.models.FontMode
 import com.example.models.MicPermissionMode
 import com.example.models.ThemeMode
-import com.example.models.WhisperModelOption
 import com.example.ui.theme.LocalSuperWhisperExtras
 
 @Composable
 fun SettingsScreen(
     uiState: SettingsUiState,
     onOpenOverlayConfig: () -> Unit,
-    onLoadModel: (WhisperModelOption) -> Unit,
+    onSelectBackend: (SpeechModelBackend) -> Unit,
     onThemeSelected: (ThemeMode) -> Unit,
+    onFontModeSelected: (FontMode) -> Unit,
     onLanguageSelected: (DictationLanguage) -> Unit,
     onMicModeSelected: (MicPermissionMode) -> Unit,
     onAutoPasteOnStopChanged: (Boolean) -> Unit,
@@ -75,8 +77,8 @@ fun SettingsScreen(
     val extras = LocalSuperWhisperExtras.current
     val prefs = uiState.preferences
 
-    var pendingModel by remember(prefs.selectedWhisperModel) {
-        mutableStateOf(prefs.selectedWhisperModel)
+    var pendingBackend by remember(uiState.activeBackend) {
+        mutableStateOf(uiState.activeBackend)
     }
     var modelMenuExpanded by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
@@ -95,8 +97,11 @@ fun SettingsScreen(
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // Card 1: Whisper model (UI preference only, matches Screenshot 3)
+            // Card 1: Real offline speech model selector
             item {
+                val pendingDownloaded = pendingBackend in uiState.downloadedBackends
+                val isSameAsActive = pendingBackend == uiState.activeBackend
+
                 EditorialCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier
@@ -105,12 +110,12 @@ fun SettingsScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Text(
-                            text = "Whisper model",
+                            text = "Speech model",
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "UI preference only in this prototype. Choose which local model profile to keep selected.",
+                            text = "Choose which on-device offline speech recognition model to use.",
                             style = MaterialTheme.typography.bodySmall,
                             color = extras.textTertiary,
                         )
@@ -136,7 +141,7 @@ fun SettingsScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
                                     Text(
-                                        text = pendingModel.displayLabel,
+                                        text = "${pendingBackend.displayName} (${ModelDownloader.formatMb(pendingBackend.totalDownloadBytes)})",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
@@ -156,20 +161,29 @@ fun SettingsScreen(
                                     onDismissRequest = { modelMenuExpanded = false },
                                     containerColor = MaterialTheme.colorScheme.surface,
                                 ) {
-                                    WhisperModelOption.entries.forEach { option ->
+                                    SpeechModelBackend.entries.forEach { backend ->
+                                        val isDownloaded = backend in uiState.downloadedBackends
+                                        val statusTag = if (isDownloaded) "Downloaded" else ModelDownloader.formatMb(backend.totalDownloadBytes)
                                         DropdownMenuItem(
                                             text = {
-                                                Text(
-                                                    text = option.displayLabel,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurface,
-                                                )
+                                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    Text(
+                                                        text = backend.displayName,
+                                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                                        color = MaterialTheme.colorScheme.onSurface,
+                                                    )
+                                                    Text(
+                                                        text = "${backend.subtitle} · $statusTag",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = extras.textTertiary,
+                                                    )
+                                                }
                                             },
                                             onClick = {
-                                                pendingModel = option
+                                                pendingBackend = backend
                                                 modelMenuExpanded = false
                                             },
-                                            trailingIcon = if (option == pendingModel) {
+                                            trailingIcon = if (backend == pendingBackend) {
                                                 {
                                                     Icon(
                                                         imageVector = Icons.Rounded.Check,
@@ -187,8 +201,8 @@ fun SettingsScreen(
                             }
 
                             OutlinedButton(
-                                onClick = { onLoadModel(pendingModel) },
-                                enabled = !uiState.isLoadingModel,
+                                onClick = { onSelectBackend(pendingBackend) },
+                                enabled = !isSameAsActive || !pendingDownloaded,
                                 shape = RoundedCornerShape(8.dp),
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
@@ -200,24 +214,20 @@ fun SettingsScreen(
                                     .heightIn(min = 48.dp)
                                     .testTag("settings_load_model_button"),
                             ) {
-                                if (uiState.isLoadingModel) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(16.dp),
-                                        strokeWidth = 2.dp,
-                                        color = extras.accentTerracotta,
-                                    )
-                                } else {
-                                    Text(
-                                        text = "Load model",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        maxLines = 1,
-                                    )
-                                }
+                                Text(
+                                    text = when {
+                                        isSameAsActive && pendingDownloaded -> "Active"
+                                        pendingDownloaded -> "Switch"
+                                        else -> "Download"
+                                    },
+                                    style = MaterialTheme.typography.labelLarge,
+                                    maxLines = 1,
+                                )
                             }
                         }
 
                         Text(
-                            text = "Active model: ${prefs.selectedWhisperModel.id}",
+                            text = "Active model: ${uiState.activeModelLabel}",
                             style = MaterialTheme.typography.bodySmall,
                             color = extras.textTertiary,
                         )
@@ -276,6 +286,63 @@ fun SettingsScreen(
                                     ) {
                                         Text(
                                             text = mode.displayName,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = if (selected) {
+                                                MaterialTheme.colorScheme.background
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(4.dp))
+                        HorizontalDivider(color = extras.outlineSubtle)
+                        Spacer(Modifier.height(2.dp))
+
+                        Text(
+                            text = "Font",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "Use Google Sans Flex & Noto Serif, or switch to your Android system font.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = extras.textTertiary,
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            FontMode.entries.forEach { fontMode ->
+                                val selected = prefs.fontMode == fontMode
+                                val shape = RoundedCornerShape(8.dp)
+                                Surface(
+                                    shape = shape,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onBackground
+                                    } else {
+                                        MaterialTheme.colorScheme.surface
+                                    },
+                                    border = if (selected) {
+                                        null
+                                    } else {
+                                        BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                    },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .clip(shape)
+                                        .clickable { onFontModeSelected(fontMode) }
+                                        .testTag("settings_font_${fontMode.name.lowercase()}"),
+                                ) {
+                                    Box(
+                                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = fontMode.displayName,
                                             style = MaterialTheme.typography.labelLarge,
                                             color = if (selected) {
                                                 MaterialTheme.colorScheme.background
@@ -368,8 +435,12 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         EnvironmentRow(
+                            label = "Engine",
+                            value = uiState.activeBackend.displayName,
+                        )
+                        EnvironmentRow(
                             label = "Floating pill",
-                            value = if (uiState.isServiceRunning) "running" else "stopped",
+                            value = if (uiState.isServiceRunning) "running (keyboard-aware)" else "stopped",
                         )
                         EnvironmentRow(
                             label = "Auto-paste",

@@ -233,7 +233,10 @@ fun SuperWhisperRoot(
         }
     }
 
-    SuperWhisperTheme(themeMode = settingsState.preferences.themeMode) {
+    SuperWhisperTheme(
+        themeMode = settingsState.preferences.themeMode,
+        fontMode = settingsState.preferences.fontMode,
+    ) {
         val extras = LocalSuperWhisperExtras.current
         val isDarkActive = when (settingsState.preferences.themeMode) {
             ThemeMode.DARK -> true
@@ -296,7 +299,7 @@ fun SuperWhisperRoot(
                     }
 
                     EditorialTopHeaderAndTabs(
-                        title = "SuperWhisper",
+                        title = "Bolo!",
                         statusLabel = statusLabel,
                         statusColor = statusColor,
                         isDarkActive = isDarkActive,
@@ -449,14 +452,17 @@ fun SuperWhisperRoot(
                                 launchSingleTop = true
                             }
                         },
-                        onLoadModel = { model ->
-                            settingsViewModel.loadWhisperModel(model) {
-                                scope.launch {
-                                    snackbarHostState.showSnackbar("Active model preference set to ${model.id}")
+                        onSelectBackend = { backend ->
+                            settingsViewModel.selectSpeechBackend(backend) { alreadyDownloaded ->
+                                if (alreadyDownloaded) {
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar("Switched to ${backend.displayName}")
+                                    }
                                 }
                             }
                         },
                         onThemeSelected = { settingsViewModel.setThemeMode(it) },
+                        onFontModeSelected = { settingsViewModel.setFontMode(it) },
                         onLanguageSelected = { settingsViewModel.setDefaultLanguage(it) },
                         onMicModeSelected = { settingsViewModel.setMicPermissionMode(it) },
                         onAutoPasteOnStopChanged = { settingsViewModel.setAutoPasteOnStop(it) },
@@ -529,7 +535,7 @@ fun SuperWhisperRoot(
                 },
                 text = {
                     Text(
-                        "SuperWhisper uses Android's overlay permission to show the draggable floating pill above your other apps. Return here after enabling it to start the service.",
+                        "Bolo! uses Android's overlay permission to show the draggable floating pill above your other apps when your keyboard opens. Return here after enabling it to start the service.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 },
@@ -581,11 +587,11 @@ fun SuperWhisperRoot(
                 },
                 text = {
                     Text(
-                        "To paste transcribed text directly into other apps' input fields when you tap Stop or Insert, SuperWhisper uses Android's Accessibility Service.\n\n" +
-                            "• Only runs when you trigger Stop or Insert\n" +
-                            "• Never reads, logs, or stores screen content\n" +
+                        "To show the floating pill only when your keyboard opens and paste transcribed text into other apps' input fields, Bolo! uses Android's Accessibility Service.\n\n" +
+                            "• Only inspects keyboard window bounds — never reads text or keystrokes\n" +
+                            "• Only pastes when you trigger Stop or Insert\n" +
                             "• Strictly skips password fields\n\n" +
-                            "Find \"SuperWhisper Auto-Paste\" in Accessibility Settings and turn it on.",
+                            "Find \"Bolo! Auto-Paste\" in Accessibility Settings and turn it on.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 },
