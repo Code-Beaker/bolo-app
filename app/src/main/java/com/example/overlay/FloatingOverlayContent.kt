@@ -35,8 +35,6 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DragIndicator
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.CircularProgressIndicator
@@ -324,24 +322,6 @@ private fun ActiveRecordingPill(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
             )
-
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(extras.surfaceElevated)
-                    .border(1.dp, extras.outlineSubtle, CircleShape)
-                    .clickable(onClick = onPauseResume)
-                    .testTag("overlay_pause_resume_button"),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = if (isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                    contentDescription = if (isPaused) "Resume recording" else "Pause recording",
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(15.dp),
-                )
-            }
 
             Box(
                 modifier = Modifier

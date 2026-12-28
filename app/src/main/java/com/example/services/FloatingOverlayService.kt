@@ -1,5 +1,6 @@
 package com.example.services
 
+import android.animation.ValueAnimator
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -17,6 +18,7 @@ import android.view.Display
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.ComposeView
@@ -83,6 +85,8 @@ class FloatingOverlayService : Service() {
     private var processingJob: Job? = null
     private var feedbackJob: Job? = null
     private var imeVisibilityJob: Job? = null
+    private var positionAnimatorX: ValueAnimator? = null
+    private var positionAnimatorY: ValueAnimator? = null
 
     private val appContainer by lazy { (application as SuperWhisperApp).container }
 
@@ -258,6 +262,7 @@ class FloatingOverlayService : Service() {
                 SuperWhisperTheme(
                     themeMode = prefs.themeMode,
                     fontMode = prefs.fontMode,
+                    accentColor = prefs.accentColor,
                 ) {
                     DragToCloseTarget(
                         visible = dragging,
@@ -282,6 +287,7 @@ class FloatingOverlayService : Service() {
                 SuperWhisperTheme(
                     themeMode = prefs.themeMode,
                     fontMode = prefs.fontMode,
+                    accentColor = prefs.accentColor,
                 ) {
                     FloatingOverlayContent(
                         preferences = prefs,
@@ -338,6 +344,8 @@ class FloatingOverlayService : Service() {
 
     private fun startKeyboardVisibilityObserver() {
         imeVisibilityJob?.cancel()
+        positionAnimatorX?.cancel()
+        positionAnimatorY?.cancel()
         imeVisibilityJob = serviceScope.launch {
             combine(
                 TextPasteAccessibilityService.isConnected,
@@ -373,6 +381,7 @@ class FloatingOverlayService : Service() {
 
         if (!visible) {
             if (view.visibility != View.GONE) {
+                view.animate().cancel()
                 view.visibility = View.GONE
             }
             if (isDraggingFlow.value) {
@@ -392,8 +401,22 @@ class FloatingOverlayService : Service() {
             return
         }
 
-        if (view.visibility != View.VISIBLE) {
+        val wasHidden = view.visibility != View.VISIBLE
+        if (wasHidden) {
+            view.animate().cancel()
+            view.alpha = 0f
+            view.scaleX = 0.88f
+            view.scaleY = 0.88f
             view.visibility = View.VISIBLE
+            view.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            view.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(140L)
+                .setInterpolator(DecelerateInterpolator())
+                .withEndAction { view.setLayerType(View.LAYER_TYPE_NONE, null) }
+                .start()
         }
 
         if (keyboardOpen && imeTopPx != null && !isDraggingFlow.value) {
@@ -409,13 +432,17 @@ class FloatingOverlayService : Service() {
                 if (savedYBeforeIme == null) {
                     savedYBeforeIme = params.y
                 }
-                params.y = targetY
-                runCatching { windowManager?.updateViewLayout(view, params) }
+                if (wasHidden) {
+                    params.y = targetY
+                    runCatching { windowManager?.updateViewLayout(view, params) }
+                } else {
+                    animateOverlayYTo(targetY)
+                }
             }
         } else if (!keyboardOpen && savedYBeforeIme != null && !userDraggedDuringIme) {
-            params.y = savedYBeforeIme!!
+            val restoreY = savedYBeforeIme!!
             savedYBeforeIme = null
-            runCatching { windowManager?.updateViewLayout(view, params) }
+            animateOverlayYTo(restoreY)
         }
     }
 
@@ -606,6 +633,12 @@ class FloatingOverlayService : Service() {
 
     private fun startDrag() {
         val params = layoutParams ?: return
+        positionAnimatorX?.cancel()
+        positionAnimatorY?.cancel()
+        overlayView?.animate()?.cancel()
+        overlayView?.alpha = 1f
+        overlayView?.scaleX = 1f
+        overlayView?.scaleY = 1f
         dragAccumX = params.x.toFloat()
         dragAccumY = params.y.toFloat()
         isOverCloseTargetFlow.value = false
@@ -616,19 +649,19 @@ class FloatingOverlayService : Service() {
         val params = layoutParams ?: return
         val view = overlayView ?: return
         val (screenW, screenH) = currentScreenSizePx()
-        val viewW = view.width.coerceAtLeast(dpToPx(48))
-        val viewH = view.height.coerceAtLeast(dpToPx(48))
+        val viewW = view.width.coerceAtLeast(dpToPx(40))
+        val viewH = view.height.coerceAtLeast(dpToPx(40))
         val minY = dpToPx(36).toFloat()
         val maxY = (screenH - viewH - dpToPx(16)).coerceAtLeast(minY.roundToInt()).toFloat()
         val maxX = (screenW - viewW).coerceAtLeast(0).toFloat()
 
         dragAccumX = (dragAccumX + dx).coerceIn(0f, maxX)
         dragAccumY = (dragAccumY + dy).coerceIn(minY, maxY)
-        params.x = dragAccumX.roundToInt()
-        params.y = dragAccumY.roundToInt()
+        val nextX = dragAccumX.roundToInt()
+        val nextY = dragAccumY.roundToInt()
 
-        val pillCenterX = params.x + viewW / 2f
-        val pillCenterY = params.y + viewH / 2f
+        val pillCenterX = nextX + viewW / 2f
+        val pillCenterY = nextY + viewH / 2f
         val inBottomZone = pillCenterY >= screenH - dpToPx(170)
         val inCenterZone = kotlin.math.abs(pillCenterX - screenW / 2f) <= dpToPx(110)
         val nowTargeted = inBottomZone && inCenterZone
@@ -638,6 +671,11 @@ class FloatingOverlayService : Service() {
                 HapticHelper.perform(this, prefsFlow.value.hapticFeedbackEnabled, HapticHelper.Style.TICK)
             }
         }
+
+        // Skip redundant WindowManager IPC calls when integer pixel coordinates did not change.
+        if (nextX == params.x && nextY == params.y) return
+        params.x = nextX
+        params.y = nextY
 
         try {
             windowManager?.updateViewLayout(view, params)
@@ -680,16 +718,49 @@ class FloatingOverlayService : Service() {
         val view = overlayView ?: return
         val (screenW, _) = currentScreenSizePx()
         val margin = dpToPx(12)
-        val viewW = view.width.coerceAtLeast(dpToPx(54))
-        params.x = if (side == DockSide.LEFT) {
+        val viewW = view.width.coerceAtLeast(dpToPx(40))
+        val targetX = if (side == DockSide.LEFT) {
             margin
         } else {
             (screenW - viewW - margin).coerceAtLeast(margin)
         }
-        try {
-            windowManager?.updateViewLayout(view, params)
-        } catch (_: Exception) {
-            // Ignore if view detached
+        if (targetX == params.x) return
+        positionAnimatorX?.cancel()
+        positionAnimatorX = ValueAnimator.ofInt(params.x, targetX).apply {
+            duration = 160L
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { anim ->
+                val currentView = overlayView ?: return@addUpdateListener
+                val currentParams = layoutParams ?: return@addUpdateListener
+                currentParams.x = anim.animatedValue as Int
+                try {
+                    windowManager?.updateViewLayout(currentView, currentParams)
+                } catch (_: Exception) {
+                    anim.cancel()
+                }
+            }
+            start()
+        }
+    }
+
+    private fun animateOverlayYTo(targetY: Int) {
+        val params = layoutParams ?: return
+        if (targetY == params.y) return
+        positionAnimatorY?.cancel()
+        positionAnimatorY = ValueAnimator.ofInt(params.y, targetY).apply {
+            duration = 160L
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { anim ->
+                val currentView = overlayView ?: return@addUpdateListener
+                val currentParams = layoutParams ?: return@addUpdateListener
+                currentParams.y = anim.animatedValue as Int
+                try {
+                    windowManager?.updateViewLayout(currentView, currentParams)
+                } catch (_: Exception) {
+                    anim.cancel()
+                }
+            }
+            start()
         }
     }
 
@@ -751,6 +822,8 @@ class FloatingOverlayService : Service() {
         permissionWatchJob?.cancel()
         feedbackJob?.cancel()
         imeVisibilityJob?.cancel()
+        positionAnimatorX?.cancel()
+        positionAnimatorY?.cancel()
         appContainer.transcriptionEngine.cancelRecording()
         try {
             overlayView?.let { windowManager?.removeView(it) }
