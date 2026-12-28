@@ -40,6 +40,20 @@ enum class FontMode(val displayName: String) {
     SYSTEM("System"),
 }
 
+enum class AccentColorOption(
+    val displayName: String,
+    val lightPrimary: Long,
+    val lightContainer: Long,
+    val darkPrimary: Long,
+    val darkContainer: Long,
+) {
+    TERRACOTTA("Terracotta", 0xFFA84A2C, 0xFFF6E7E1, 0xFFD46F4E, 0xFF372119),
+    ROYAL_BLUE("Bolo Blue", 0xFF1701AE, 0xFFE6E4FA, 0xFF7B6CFF, 0xFF211C4A),
+    EMERALD("Emerald", 0xFF2E7D5B, 0xFFE4F2EC, 0xFF4AA67D, 0xFF182C23),
+    INDIGO("Indigo", 0xFF3949AB, 0xFFE8EAF6, 0xFF7986CB, 0xFF1E2240),
+    AMBER("Amber", 0xFF9E6B13, 0xFFFBF1DC, 0xFFDCA13C, 0xFF322714),
+}
+
 enum class WhisperModelOption(val id: String, val displayLabel: String) {
     TINY_EN("tiny.en", "tiny.en — Tiny (English) — fastest, lowest memory"),
     BASE_EN("base.en", "base.en — Base (English) — balanced speed"),
@@ -96,6 +110,7 @@ data class AppPreferences(
     val buttonSize: OverlaySize = OverlaySize.STANDARD,
     val themeMode: ThemeMode = ThemeMode.LIGHT,
     val fontMode: FontMode = FontMode.EDITORIAL,
+    val accentColor: AccentColorOption = AccentColorOption.TERRACOTTA,
     val selectedWhisperModel: WhisperModelOption = WhisperModelOption.TINY_EN,
     val hotwords: String = DEFAULT_HOTWORDS,
     val contextPrompt: String = DEFAULT_CONTEXT_PROMPT,
@@ -105,6 +120,7 @@ data class AppPreferences(
     val autoSaveHistory: Boolean = true,
     val autoPasteOnStop: Boolean = true,
     val launchAtStartupUiOnly: Boolean = false,
+    val hasCompletedOnboarding: Boolean = false,
 )
 
 data class DictationDraft(

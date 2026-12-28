@@ -93,9 +93,12 @@ class PcmAudioRecorder(
                 if (read > 0) {
                     if (!isPaused) {
                         appendSamples(readChunk, read)
-                        currentAmplitude = computeRmsAmplitude(readChunk, read)
+                        val amp = computeRmsAmplitude(readChunk, read)
+                        currentAmplitude = amp
+                        AudioLevelState.update(amp)
                     } else {
                         currentAmplitude = 0f
+                        AudioLevelState.reset()
                     }
                 }
             }
@@ -106,6 +109,7 @@ class PcmAudioRecorder(
     fun pause() {
         isPaused = true
         currentAmplitude = 0f
+        AudioLevelState.reset()
     }
 
     fun resume() {
@@ -119,6 +123,7 @@ class PcmAudioRecorder(
             isRecording = false
             isPaused = false
             currentAmplitude = 0f
+            AudioLevelState.reset()
             jobToJoin = readJob
             readJob = null
             val record = audioRecord
@@ -141,6 +146,7 @@ class PcmAudioRecorder(
             isRecording = false
             isPaused = false
             currentAmplitude = 0f
+            AudioLevelState.reset()
             jobToCancel = readJob
             readJob = null
             val record = audioRecord
