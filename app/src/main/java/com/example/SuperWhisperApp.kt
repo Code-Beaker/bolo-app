@@ -5,7 +5,7 @@ import com.example.data.AppDatabase
 import com.example.data.DictionaryRepository
 import com.example.data.PreferencesRepository
 import com.example.data.TranscriptionRepository
-import com.example.engine.SimulatedTranscriptionEngine
+import com.example.engine.SherpaOnnxTranscriptionEngine
 import com.example.engine.TranscriptionEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,9 +22,11 @@ class AppContainer(application: Application) {
         DictionaryRepository(database.dictionaryDao())
     val preferencesRepository: PreferencesRepository =
         PreferencesRepository(application)
-    val transcriptionEngine: TranscriptionEngine = SimulatedTranscriptionEngine()
+    val transcriptionEngine: TranscriptionEngine =
+        SherpaOnnxTranscriptionEngine(application, appScope)
 
     init {
+        transcriptionEngine.warmUp()
         appScope.launch {
             transcriptionRepository.seedIfEmpty()
             dictionaryRepository.seedIfEmpty()

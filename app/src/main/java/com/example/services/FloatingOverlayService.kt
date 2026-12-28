@@ -124,7 +124,12 @@ class FloatingOverlayService : Service() {
     private fun startAsForeground() {
         val notification = buildNotification()
         val fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            if (PermissionHelper.hasMicrophonePermission(this)) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            } else {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            }
         } else {
             0
         }
@@ -272,7 +277,7 @@ class FloatingOverlayService : Service() {
                         elapsedSeconds = elapsed,
                         draft = draft,
                         feedbackBanner = feedback,
-                        onStartRecording = { startSimulatedRecording() },
+                        onStartRecording = { startRecording() },
                         onPauseResume = { togglePause() },
                         onStopRecording = { stopAndPreview() },
                         onCollapse = { collapseToIdle() },
@@ -280,7 +285,7 @@ class FloatingOverlayService : Service() {
                         onInsertDraft = {
                             insertCurrentDraftIntoFocusedField()
                         },
-                        onRetry = { startSimulatedRecording() },
+                        onRetry = { startRecording() },
                         onDragStart = { startDrag() },
                         onDragDelta = { dx, dy -> moveOverlayBy(dx, dy) },
                         onDragEnd = { finishDrag() },
@@ -313,9 +318,24 @@ class FloatingOverlayService : Service() {
         }
     }
 
-    private fun startSimulatedRecording() {
+    private fun startRecording() {
+        if (!PermissionHelper.hasMicrophonePermission(this)) {
+            OverlayRuntimeState.setRunning(
+                running = true,
+                error = "Grant microphone permission in SuperWhisper to dictate.",
+            )
+            showFeedback("Mic permission required")
+            return
+        }
         processingJob?.cancel()
         feedbackJob?.cancel()
+        val startResult = appContainer.transcriptionEngine.startRecording()
+        if (startResult.isFailure) {
+            val message = startResult.exceptionOrNull()?.message ?: "Could not start microphone."
+            OverlayRuntimeState.setRunning(running = true, error = message)
+            showFeedback(message)
+            return
+        }
         feedbackFlow.value = null
         elapsedFlow.value = 0
         draftFlow.value = null
@@ -327,11 +347,13 @@ class FloatingOverlayService : Service() {
     private fun togglePause() {
         when (phaseFlow.value) {
             OverlayPhase.RECORDING -> {
+                appContainer.transcriptionEngine.pauseRecording()
                 phaseFlow.value = OverlayPhase.PAUSED
                 timerJob?.cancel()
                 HapticHelper.perform(this, prefsFlow.value.hapticFeedbackEnabled, HapticHelper.Style.TICK)
             }
             OverlayPhase.PAUSED -> {
+                appContainer.transcriptionEngine.resumeRecording()
                 phaseFlow.value = OverlayPhase.RECORDING
                 HapticHelper.perform(this, prefsFlow.value.hapticFeedbackEnabled, HapticHelper.Style.START)
                 startTimerLoop()
@@ -347,12 +369,20 @@ class FloatingOverlayService : Service() {
         phaseFlow.value = OverlayPhase.PROCESSING
         processingJob?.cancel()
         processingJob = serviceScope.launch {
-            delay(480L)
-            val rawDraft = appContainer.transcriptionEngine.generateDraft(
+            val rawResult = appContainer.transcriptionEngine.stopAndTranscribe(
                 durationSeconds = duration,
                 languageCode = prefsFlow.value.defaultLanguage.code,
                 source = TranscriptionSource.OVERLAY,
             )
+            val rawDraft = rawResult.getOrElse { err ->
+                OverlayRuntimeState.setRunning(
+                    running = true,
+                    error = err.message ?: "Offline transcription failed.",
+                )
+                phaseFlow.value = OverlayPhase.COLLAPSED
+                snapToSide(prefsFlow.value.dockSide)
+                return@launch
+            }
             val rules = appContainer.dictionaryRepository.allWords.first()
             val replacedText = com.example.data.DictionaryRepository.applyReplacements(rawDraft.text, rules)
             val generated = rawDraft.copy(
@@ -361,19 +391,21 @@ class FloatingOverlayService : Service() {
             )
             draftFlow.value = generated
             phaseFlow.value = OverlayPhase.PREVIEW
-            if (prefsFlow.value.autoPasteOnStop && PermissionHelper.isAutoPasteServiceEnabled(this@FloatingOverlayService)) {
-                val result = com.example.services.TextPasteAccessibilityService.insertTextIntoFocusedField(
-                    this@FloatingOverlayService,
-                    generated.text,
-                )
-                showFeedback(com.example.services.TextPasteAccessibilityService.userMessageFor(result))
-                if (result == com.example.services.PasteResult.PASTED || result == com.example.services.PasteResult.INSERTED) {
-                    HapticHelper.perform(this@FloatingOverlayService, prefsFlow.value.hapticFeedbackEnabled, HapticHelper.Style.CONFIRM)
+            if (generated.text.isNotBlank()) {
+                if (prefsFlow.value.autoPasteOnStop && PermissionHelper.isAutoPasteServiceEnabled(this@FloatingOverlayService)) {
+                    val result = com.example.services.TextPasteAccessibilityService.insertTextIntoFocusedField(
+                        this@FloatingOverlayService,
+                        generated.text,
+                    )
+                    showFeedback(com.example.services.TextPasteAccessibilityService.userMessageFor(result))
+                    if (result == com.example.services.PasteResult.PASTED || result == com.example.services.PasteResult.INSERTED) {
+                        HapticHelper.perform(this@FloatingOverlayService, prefsFlow.value.hapticFeedbackEnabled, HapticHelper.Style.CONFIRM)
+                    }
                 }
-            }
-            if (prefsFlow.value.autoSaveHistory) {
-                launch(Dispatchers.IO) {
-                    appContainer.transcriptionRepository.saveDraft(generated)
+                if (prefsFlow.value.autoSaveHistory) {
+                    launch(Dispatchers.IO) {
+                        appContainer.transcriptionRepository.saveDraft(generated)
+                    }
                 }
             }
         }
@@ -383,6 +415,7 @@ class FloatingOverlayService : Service() {
         timerJob?.cancel()
         processingJob?.cancel()
         feedbackJob?.cancel()
+        appContainer.transcriptionEngine.cancelRecording()
         feedbackFlow.value = null
         elapsedFlow.value = 0
         phaseFlow.value = OverlayPhase.COLLAPSED
@@ -586,6 +619,7 @@ class FloatingOverlayService : Service() {
         processingJob?.cancel()
         permissionWatchJob?.cancel()
         feedbackJob?.cancel()
+        appContainer.transcriptionEngine.cancelRecording()
         try {
             overlayView?.let { windowManager?.removeView(it) }
         } catch (_: Exception) {

@@ -173,6 +173,17 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun startDictation() {
         processingJob?.cancel()
         _draft.value = null
+        val startResult = container.transcriptionEngine.startRecording()
+        if (startResult.isFailure) {
+            val message = startResult.exceptionOrNull()?.message
+                ?: "Microphone permission required to start recording."
+            OverlayRuntimeState.setRunning(
+                running = uiState.value.isServiceRunning,
+                error = message,
+            )
+            _phase.value = OverlayPhase.COLLAPSED
+            return
+        }
         _elapsed.value = 0
         _phase.value = OverlayPhase.RECORDING
         HapticHelper.perform(getApplication(), uiState.value.preferences.hapticFeedbackEnabled, HapticHelper.Style.START)
@@ -182,11 +193,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun togglePause() {
         when (_phase.value) {
             OverlayPhase.RECORDING -> {
+                container.transcriptionEngine.pauseRecording()
                 _phase.value = OverlayPhase.PAUSED
                 timerJob?.cancel()
                 HapticHelper.perform(getApplication(), uiState.value.preferences.hapticFeedbackEnabled, HapticHelper.Style.TICK)
             }
             OverlayPhase.PAUSED -> {
+                container.transcriptionEngine.resumeRecording()
                 _phase.value = OverlayPhase.RECORDING
                 HapticHelper.perform(getApplication(), uiState.value.preferences.hapticFeedbackEnabled, HapticHelper.Style.START)
                 startTimer()
@@ -203,12 +216,19 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _phase.value = OverlayPhase.PROCESSING
         processingJob?.cancel()
         processingJob = viewModelScope.launch {
-            delay(500L)
-            val rawDraft = container.transcriptionEngine.generateDraft(
+            val rawResult = container.transcriptionEngine.stopAndTranscribe(
                 durationSeconds = duration,
                 languageCode = prefs.defaultLanguage.code,
                 source = TranscriptionSource.IN_APP,
             )
+            val rawDraft = rawResult.getOrElse { err ->
+                OverlayRuntimeState.setRunning(
+                    running = uiState.value.isServiceRunning,
+                    error = err.message ?: "Offline transcription failed.",
+                )
+                _phase.value = OverlayPhase.COLLAPSED
+                return@launch
+            }
             val rules = container.dictionaryRepository.allWords.first()
             val finalText = DictionaryRepository.applyReplacements(rawDraft.text, rules)
             val draft = rawDraft.copy(
@@ -217,15 +237,17 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             )
             _draft.value = draft
             _phase.value = OverlayPhase.PREVIEW
-            ClipboardHelper.copyText(getApplication(), draft.text)
-            if (prefs.autoPasteOnStop) {
-                val current = _testPadText.value
-                _testPadText.value = if (current.isBlank()) draft.text else "$current\n\n${draft.text}"
-                HapticHelper.perform(getApplication(), prefs.hapticFeedbackEnabled, HapticHelper.Style.CONFIRM)
-            }
-            if (prefs.autoSaveHistory) {
-                launch(Dispatchers.IO) {
-                    container.transcriptionRepository.saveDraft(draft)
+            if (draft.text.isNotBlank()) {
+                ClipboardHelper.copyText(getApplication(), draft.text)
+                if (prefs.autoPasteOnStop) {
+                    val current = _testPadText.value
+                    _testPadText.value = if (current.isBlank()) draft.text else "$current\n\n${draft.text}"
+                    HapticHelper.perform(getApplication(), prefs.hapticFeedbackEnabled, HapticHelper.Style.CONFIRM)
+                }
+                if (prefs.autoSaveHistory) {
+                    launch(Dispatchers.IO) {
+                        container.transcriptionRepository.saveDraft(draft)
+                    }
                 }
             }
         }
@@ -250,6 +272,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun dismissDictation() {
         timerJob?.cancel()
         processingJob?.cancel()
+        container.transcriptionEngine.cancelRecording()
         _phase.value = OverlayPhase.COLLAPSED
         _elapsed.value = 0
         _draft.value = null
@@ -290,6 +313,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     override fun onCleared() {
         timerJob?.cancel()
         processingJob?.cancel()
+        container.transcriptionEngine.cancelRecording()
         super.onCleared()
     }
 }
