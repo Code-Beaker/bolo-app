@@ -79,6 +79,8 @@ import com.example.screens.dictionary.DictionaryScreen
 import com.example.screens.dictionary.DictionaryViewModel
 import com.example.screens.home.HomeScreen
 import com.example.screens.home.HomeViewModel
+import com.example.screens.insights.InsightsScreen
+import com.example.screens.insights.InsightsStats
 import com.example.screens.overlayconfig.OverlayConfigScreen
 import com.example.screens.onboarding.OnboardingScreen
 import com.example.screens.settings.SettingsScreen
@@ -87,10 +89,13 @@ import com.example.screens.setup.ModelSetupScreen
 import com.example.ui.theme.LocalSuperWhisperExtras
 import com.example.ui.theme.SuperWhisperTheme
 import com.example.utils.PermissionHelper
+import com.example.utils.UpdateCheckResult
+import com.example.utils.UpdateChecker
 import kotlinx.coroutines.launch
 
 object Routes {
     const val DICTATE = "dictate"
+    const val INSIGHTS = "insights"
     const val DICTIONARY = "dictionary"
     const val SETTINGS = "settings"
     const val OVERLAY_CONFIG = "overlay_config"
@@ -107,6 +112,11 @@ private val editorialTabs = listOf(
         route = Routes.DICTATE,
         label = "Dictate",
         testTag = "nav_dictate_tab",
+    ),
+    EditorialTab(
+        route = Routes.INSIGHTS,
+        label = "Insights",
+        testTag = "nav_insights_tab",
     ),
     EditorialTab(
         route = Routes.DICTIONARY,
@@ -149,6 +159,27 @@ fun SuperWhisperRoot(
         appContainer.switchableEngine.selectBackend(selectedBackend)
         if (isModelDownloaded) {
             appContainer.transcriptionEngine.warmUp()
+        }
+    }
+
+    // Silently check GitHub Releases once after onboarding completes.
+    LaunchedEffect(settingsState.preferences.hasCompletedOnboarding) {
+        if (settingsState.preferences.hasCompletedOnboarding) {
+            settingsViewModel.checkForUpdates(notifyIfAvailable = true)
+        }
+    }
+
+    LaunchedEffect(settingsState.updateCheckResult) {
+        val result = settingsState.updateCheckResult
+        if (result is UpdateCheckResult.UpdateAvailable) {
+            val res = snackbarHostState.showSnackbar(
+                message = "Bolo! ${result.release.versionTag} is available",
+                actionLabel = "Update",
+                duration = SnackbarDuration.Long,
+            )
+            if (res == SnackbarResult.ActionPerformed) {
+                UpdateChecker.openReleaseInBrowser(context, result.release.openUrl)
+            }
         }
     }
 
@@ -443,6 +474,16 @@ fun SuperWhisperRoot(
                     )
                 }
 
+                composable(Routes.INSIGHTS) {
+                    val allEntries by appContainer.transcriptionRepository.allEntries.collectAsStateWithLifecycle(
+                        initialValue = emptyList(),
+                    )
+                    val stats = remember(allEntries) {
+                        InsightsStats.compute(allEntries)
+                    }
+                    InsightsScreen(stats = stats)
+                }
+
                 composable(Routes.DICTIONARY) {
                     DictionaryScreen(
                         uiState = dictionaryState,
@@ -502,8 +543,11 @@ fun SuperWhisperRoot(
                         onLanguageSelected = { settingsViewModel.setDefaultLanguage(it) },
                         onMicModeSelected = { settingsViewModel.setMicPermissionMode(it) },
                         onAutoPasteOnStopChanged = { settingsViewModel.setAutoPasteOnStop(it) },
+                        onMinimalRecordingPillChanged = { settingsViewModel.setMinimalRecordingPill(it) },
                         onHapticsChanged = { settingsViewModel.setHapticFeedback(it) },
                         onAutoSaveChanged = { settingsViewModel.setAutoSaveHistory(it) },
+                        onCheckForUpdates = { settingsViewModel.checkForUpdates(notifyIfAvailable = false) },
+                        onOpenUpdateUrl = { url -> UpdateChecker.openReleaseInBrowser(context, url) },
                     )
                 }
 
@@ -589,8 +633,8 @@ fun SuperWhisperRoot(
                             }
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.onBackground,
-                            contentColor = MaterialTheme.colorScheme.background,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
                         ),
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier
@@ -644,8 +688,8 @@ fun SuperWhisperRoot(
                             }
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.onBackground,
-                            contentColor = MaterialTheme.colorScheme.background,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
                         ),
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier

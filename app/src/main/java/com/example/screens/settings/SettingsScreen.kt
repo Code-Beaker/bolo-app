@@ -61,6 +61,7 @@ import com.example.models.FontMode
 import com.example.models.MicPermissionMode
 import com.example.models.ThemeMode
 import com.example.ui.theme.LocalSuperWhisperExtras
+import com.example.utils.UpdateCheckResult
 
 @Composable
 fun SettingsScreen(
@@ -73,8 +74,11 @@ fun SettingsScreen(
     onLanguageSelected: (DictationLanguage) -> Unit,
     onMicModeSelected: (MicPermissionMode) -> Unit,
     onAutoPasteOnStopChanged: (Boolean) -> Unit,
+    onMinimalRecordingPillChanged: (Boolean) -> Unit,
     onHapticsChanged: (Boolean) -> Unit,
     onAutoSaveChanged: (Boolean) -> Unit,
+    onCheckForUpdates: () -> Unit,
+    onOpenUpdateUrl: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val extras = LocalSuperWhisperExtras.current
@@ -268,7 +272,7 @@ fun SettingsScreen(
                                 Surface(
                                     shape = shape,
                                     color = if (selected) {
-                                        MaterialTheme.colorScheme.onBackground
+                                        MaterialTheme.colorScheme.primary
                                     } else {
                                         MaterialTheme.colorScheme.surface
                                     },
@@ -291,7 +295,7 @@ fun SettingsScreen(
                                             text = mode.displayName,
                                             style = MaterialTheme.typography.labelLarge,
                                             color = if (selected) {
-                                                MaterialTheme.colorScheme.background
+                                                MaterialTheme.colorScheme.onPrimary
                                             } else {
                                                 MaterialTheme.colorScheme.onSurface
                                             },
@@ -325,7 +329,7 @@ fun SettingsScreen(
                                 Surface(
                                     shape = shape,
                                     color = if (selected) {
-                                        MaterialTheme.colorScheme.onBackground
+                                        MaterialTheme.colorScheme.primary
                                     } else {
                                         MaterialTheme.colorScheme.surface
                                     },
@@ -348,7 +352,7 @@ fun SettingsScreen(
                                             text = fontMode.displayName,
                                             style = MaterialTheme.typography.labelLarge,
                                             color = if (selected) {
-                                                MaterialTheme.colorScheme.background
+                                                MaterialTheme.colorScheme.onPrimary
                                             } else {
                                                 MaterialTheme.colorScheme.onSurface
                                             },
@@ -445,6 +449,13 @@ fun SettingsScreen(
                             testTag = "settings_autopaste_switch",
                         )
                         HorizontalDivider(color = extras.outlineSubtle)
+                        SettingsToggleRow(
+                            title = "Minimal recording indicator",
+                            checked = prefs.minimalRecordingPill,
+                            onCheckedChange = onMinimalRecordingPillChanged,
+                            testTag = "settings_minimal_pill_switch",
+                        )
+                        HorizontalDivider(color = extras.outlineSubtle)
                         SettingsActionRow(
                             title = "Language",
                             value = prefs.defaultLanguage.displayName,
@@ -518,6 +529,77 @@ fun SettingsScreen(
                             label = "Version",
                             value = BuildConfig.VERSION_NAME,
                         )
+                    }
+                }
+            }
+
+            // Card 5: Updates (GitHub Releases)
+            item {
+                val updateState = uiState.updateCheckResult
+                EditorialCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = "Updates",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = when (updateState) {
+                                UpdateCheckResult.Idle -> "Current version: ${BuildConfig.VERSION_NAME}"
+                                UpdateCheckResult.Checking -> "Checking GitHub Releases…"
+                                is UpdateCheckResult.UpToDate -> "You're up to date (${updateState.currentVersion})"
+                                is UpdateCheckResult.UpdateAvailable -> "New release available: ${updateState.release.versionTag} (installed: ${updateState.currentVersion})"
+                                is UpdateCheckResult.Error -> "Could not check: ${updateState.message}"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (updateState is UpdateCheckResult.UpdateAvailable) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                extras.textTertiary
+                            },
+                        )
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedButton(
+                                onClick = onCheckForUpdates,
+                                enabled = updateState !is UpdateCheckResult.Checking,
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                modifier = Modifier
+                                    .heightIn(min = 44.dp)
+                                    .testTag("settings_check_updates_button"),
+                            ) {
+                                Text(
+                                    text = if (updateState is UpdateCheckResult.Checking) "Checking…" else "Check for updates",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+
+                            if (updateState is UpdateCheckResult.UpdateAvailable) {
+                                androidx.compose.material3.Button(
+                                    onClick = { onOpenUpdateUrl(updateState.release.openUrl) },
+                                    shape = RoundedCornerShape(8.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                                    ),
+                                    modifier = Modifier
+                                        .heightIn(min = 44.dp)
+                                        .testTag("settings_download_update_button"),
+                                ) {
+                                    Text(
+                                        text = "Download ${updateState.release.versionTag}",
+                                        style = MaterialTheme.typography.labelLarge,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -645,8 +727,8 @@ private fun SettingsToggleRow(
             onCheckedChange = onCheckedChange,
             modifier = Modifier.testTag(testTag),
             colors = SwitchDefaults.colors(
-                checkedThumbColor = MaterialTheme.colorScheme.background,
-                checkedTrackColor = MaterialTheme.colorScheme.onBackground,
+                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                checkedTrackColor = MaterialTheme.colorScheme.primary,
                 uncheckedThumbColor = extras.textTertiary,
                 uncheckedTrackColor = extras.surfaceElevated,
                 uncheckedBorderColor = MaterialTheme.colorScheme.outline,
