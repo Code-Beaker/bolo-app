@@ -4,7 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -13,7 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import com.example.engine.SimulatedTranscriptionEngine
+import com.example.engine.AudioLevelState
 import com.example.engine.TranscriptionEngine
 import kotlinx.coroutines.delay
 
@@ -25,26 +25,37 @@ fun AnimatedWaveform(
     accentStart: Color = Color(0xFFA84A2C),
     accentEnd: Color = Color(0xFFD46F4E),
     inactiveColor: Color = Color(0xFF837D73),
-    engine: TranscriptionEngine = remember { SimulatedTranscriptionEngine() },
+    @Suppress("UNUSED_PARAMETER") engine: TranscriptionEngine? = null,
 ) {
-    var tick by remember { mutableFloatStateOf(0f) }
-
-    LaunchedEffect(isActive) {
-        if (isActive) {
-            while (true) {
-                tick += 0.16f
-                delay(50L)
-            }
-        } else {
-            while (true) {
-                tick += 0.08f
-                delay(110L)
-            }
-        }
+    var bars by remember(barCount) {
+        mutableStateOf(List(barCount) { 0.14f })
     }
 
-    val levels = remember(tick, barCount, isActive) {
-        engine.sampleWaveformLevels(tick, barCount, isActive)
+    LaunchedEffect(isActive, barCount) {
+        val current = MutableList(barCount) { bars.getOrElse(it) { 0.14f } }
+        while (true) {
+            if (isActive) {
+                val live = AudioLevelState.amplitude.value
+                // Shift previous samples left to create a smooth scrolling real-time waveform.
+                for (i in 0 until barCount - 1) {
+                    current[i] = current[i + 1]
+                }
+                current[barCount - 1] = (0.12f + live * 0.88f).coerceIn(0.12f, 1.0f)
+                bars = current.toList()
+                delay(42L) // ~24 fps smooth live audio meter
+            } else {
+                var anyMoving = false
+                for (i in 0 until barCount) {
+                    val next = current[i] + (0.14f - current[i]) * 0.25f
+                    if (kotlin.math.abs(next - current[i]) > 0.005f) {
+                        anyMoving = true
+                    }
+                    current[i] = next
+                }
+                bars = current.toList()
+                delay(if (anyMoving) 48L else 180L)
+            }
+        }
     }
 
     val brush = remember(isActive, accentStart, accentEnd, inactiveColor) {
@@ -63,8 +74,8 @@ fun AnimatedWaveform(
         val barWidth = (step * (1f - gapRatio)).coerceAtLeast(2f)
         val maxHeight = size.height
 
-        for (index in levels.indices) {
-            val amplitude = levels[index]
+        for (index in bars.indices) {
+            val amplitude = bars[index]
             val h = (amplitude * maxHeight).coerceIn(barWidth, maxHeight)
             val x = index * step + (step - barWidth) / 2f
             val y = (maxHeight - h) / 2f
