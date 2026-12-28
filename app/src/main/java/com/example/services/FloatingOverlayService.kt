@@ -390,7 +390,6 @@ class FloatingOverlayService : Service() {
                 wordCount = com.example.utils.TimeFormatter.countWords(replacedText),
             )
             draftFlow.value = generated
-            phaseFlow.value = OverlayPhase.PREVIEW
             if (generated.text.isNotBlank()) {
                 if (prefsFlow.value.autoPasteOnStop) {
                     val result = TextPasteAccessibilityService.insertTextIntoFocusedFieldAsync(
@@ -401,6 +400,8 @@ class FloatingOverlayService : Service() {
                     if (result == PasteResult.PASTED || result == PasteResult.INSERTED) {
                         HapticHelper.perform(this@FloatingOverlayService, prefsFlow.value.hapticFeedbackEnabled, HapticHelper.Style.CONFIRM)
                     }
+                } else {
+                    ClipboardHelper.copyText(this@FloatingOverlayService, generated.text, showToast = false)
                 }
                 if (prefsFlow.value.autoSaveHistory) {
                     launch(Dispatchers.IO) {
@@ -408,6 +409,9 @@ class FloatingOverlayService : Service() {
                     }
                 }
             }
+            elapsedFlow.value = 0
+            phaseFlow.value = OverlayPhase.COLLAPSED
+            snapToSide(prefsFlow.value.dockSide)
         }
     }
 

@@ -236,7 +236,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 wordCount = TimeFormatter.countWords(finalText),
             )
             _draft.value = draft
-            _phase.value = OverlayPhase.PREVIEW
             if (draft.text.isNotBlank()) {
                 ClipboardHelper.copyText(getApplication(), draft.text)
                 if (prefs.autoPasteOnStop) {
@@ -250,6 +249,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
             }
+            _elapsed.value = 0
+            _phase.value = OverlayPhase.COLLAPSED
         }
     }
 
