@@ -2,8 +2,11 @@ package com.example.services
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
@@ -32,14 +35,28 @@ enum class PasteResult {
  */
 class TextPasteAccessibilityService : AccessibilityService() {
 
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val imeCloseRunnable = Runnable {
+        _isKeyboardOpen.value = false
+        _imeTopPx.value = null
+    }
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         serviceRef = WeakReference(this)
         _isConnected.value = true
+        updateKeyboardVisibility()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // Intentionally unused: no event scraping, logging, or monitoring.
+        // Privacy guarantee: only inspects window type (TYPE_INPUT_METHOD) and its screen bounds
+        // to show/hide the floating pill. Never reads, logs, or stores screen text or keystrokes.
+        when (event?.eventType) {
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED,
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+            AccessibilityEvent.TYPE_VIEW_FOCUSED,
+            -> updateKeyboardVisibility()
+        }
     }
 
     override fun onInterrupt() {
@@ -47,19 +64,49 @@ class TextPasteAccessibilityService : AccessibilityService() {
     }
 
     override fun onUnbind(intent: android.content.Intent?): Boolean {
+        mainHandler.removeCallbacks(imeCloseRunnable)
         if (serviceRef?.get() === this) {
             serviceRef = null
         }
         _isConnected.value = false
+        _isKeyboardOpen.value = false
+        _imeTopPx.value = null
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(imeCloseRunnable)
         if (serviceRef?.get() === this) {
             serviceRef = null
         }
         _isConnected.value = false
+        _isKeyboardOpen.value = false
+        _imeTopPx.value = null
         super.onDestroy()
+    }
+
+    private fun updateKeyboardVisibility() {
+        val minImeHeightPx = (MIN_IME_HEIGHT_DP * resources.displayMetrics.density).toInt()
+        val rect = Rect()
+        var detectedTop: Int? = null
+        for (window in windows.orEmpty()) {
+            if (window.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
+                window.getBoundsInScreen(rect)
+                if (isImeHeightVisible(rect.height(), minImeHeightPx)) {
+                    detectedTop = rect.top
+                    break
+                }
+            }
+        }
+        if (detectedTop != null) {
+            mainHandler.removeCallbacks(imeCloseRunnable)
+            _imeTopPx.value = detectedTop
+            _isKeyboardOpen.value = true
+        } else {
+            // Brief debounce avoids flicker when focus shifts between two input fields.
+            mainHandler.removeCallbacks(imeCloseRunnable)
+            mainHandler.postDelayed(imeCloseRunnable, IME_HIDE_DEBOUNCE_MS)
+        }
     }
 
     private fun performInsert(text: String): PasteResult {
@@ -191,12 +238,24 @@ class TextPasteAccessibilityService : AccessibilityService() {
     companion object {
         private const val MAX_TRAVERSAL_DEPTH = 24
         private const val CLIPBOARD_PROPAGATION_DELAY_MS = 80L
+        private const val MIN_IME_HEIGHT_DP = 100
+        private const val IME_HIDE_DEBOUNCE_MS = 120L
 
         @Volatile
         private var serviceRef: WeakReference<TextPasteAccessibilityService>? = null
 
         private val _isConnected = MutableStateFlow(false)
         val isConnected: StateFlow<Boolean> = _isConnected.asStateFlow()
+
+        private val _isKeyboardOpen = MutableStateFlow(false)
+        val isKeyboardOpen: StateFlow<Boolean> = _isKeyboardOpen.asStateFlow()
+
+        private val _imeTopPx = MutableStateFlow<Int?>(null)
+        val imeTopPx: StateFlow<Int?> = _imeTopPx.asStateFlow()
+
+        internal fun isImeHeightVisible(imeHeightPx: Int, minHeightPx: Int): Boolean {
+            return imeHeightPx >= minHeightPx
+        }
 
         /**
          * Copies [text] to the Android clipboard and attempts to paste/insert it into the
