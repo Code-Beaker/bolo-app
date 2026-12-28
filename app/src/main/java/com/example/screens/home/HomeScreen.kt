@@ -159,7 +159,7 @@ fun HomeScreen(
                                     isActive = isRecording,
                                     barCount = 14,
                                     accentStart = extras.accentTerracotta,
-                                    accentEnd = MaterialTheme.colorScheme.onSurface,
+                                    accentEnd = extras.accentTerracotta.copy(alpha = 0.68f),
                                     inactiveColor = extras.textTertiary,
                                     modifier = Modifier
                                         .width(74.dp)
@@ -527,8 +527,8 @@ fun HomeScreen(
                             .height(46.dp),
                         shape = RoundedCornerShape(8.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.onBackground,
-                            contentColor = MaterialTheme.colorScheme.background,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
                         ),
                     ) {
                         Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))

@@ -115,15 +115,23 @@ fun FloatingOverlayContent(
             OverlayPhase.RECORDING,
             OverlayPhase.PAUSED,
             -> {
-                ActiveRecordingPill(
-                    isPaused = currentPhase == OverlayPhase.PAUSED,
-                    elapsedSeconds = elapsedSeconds,
-                    scale = scale,
-                    modifier = dragModifier,
-                    onPauseResume = onPauseResume,
-                    onStop = onStopRecording,
-                    onClose = onCollapse,
-                )
+                if (preferences.minimalRecordingPill) {
+                    MinimalRecordingButton(
+                        scale = scale,
+                        modifier = dragModifier,
+                        onStop = onStopRecording,
+                    )
+                } else {
+                    ActiveRecordingPill(
+                        isPaused = currentPhase == OverlayPhase.PAUSED,
+                        elapsedSeconds = elapsedSeconds,
+                        scale = scale,
+                        modifier = dragModifier,
+                        onPauseResume = onPauseResume,
+                        onStop = onStopRecording,
+                        onClose = onCollapse,
+                    )
+                }
             }
 
             OverlayPhase.PROCESSING -> {
@@ -188,15 +196,15 @@ private fun CollapsedOverlay(
                     .clickable(onClick = onTap)
                     .testTag("overlay_collapsed_pill"),
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.onBackground,
-                border = BorderStroke(1.dp, border),
+                color = MaterialTheme.colorScheme.primary,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
                 shadowElevation = 0.dp,
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Rounded.GraphicEq,
                         contentDescription = "Open dictation pill",
-                        tint = MaterialTheme.colorScheme.background,
+                        tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size((18 * scale).coerceAtLeast(16f).dp),
                     )
                 }
@@ -265,6 +273,34 @@ private fun CollapsedOverlay(
 }
 
 @Composable
+private fun MinimalRecordingButton(
+    scale: Float,
+    modifier: Modifier = Modifier,
+    onStop: () -> Unit,
+) {
+    val extras = LocalSuperWhisperExtras.current
+    Surface(
+        modifier = modifier
+            .size((40 * scale).coerceAtLeast(36f).dp)
+            .clip(CircleShape)
+            .clickable(onClick = onStop)
+            .testTag("overlay_minimal_stop_button"),
+        shape = CircleShape,
+        color = extras.statusStop,
+        shadowElevation = 0.dp,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = Icons.Rounded.Stop,
+                contentDescription = "Stop recording",
+                tint = Color.White,
+                modifier = Modifier.size((18 * scale).coerceAtLeast(16f).dp),
+            )
+        }
+    }
+}
+
+@Composable
 private fun ActiveRecordingPill(
     isPaused: Boolean,
     elapsedSeconds: Int,
@@ -308,7 +344,7 @@ private fun ActiveRecordingPill(
                 isActive = !isPaused,
                 barCount = 9,
                 accentStart = extras.accentTerracotta,
-                accentEnd = MaterialTheme.colorScheme.onSurface,
+                accentEnd = extras.accentTerracotta.copy(alpha = 0.68f),
                 inactiveColor = extras.textTertiary,
                 modifier = Modifier
                     .width((44 * scale).coerceAtLeast(38f).dp)

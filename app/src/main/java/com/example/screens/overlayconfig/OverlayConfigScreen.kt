@@ -140,8 +140,8 @@ fun OverlayConfigScreen(
                                 onCheckedChange = onToggleOverlay,
                                 modifier = Modifier.testTag("config_enable_switch"),
                                 colors = SwitchDefaults.colors(
-                                    checkedThumbColor = MaterialTheme.colorScheme.background,
-                                    checkedTrackColor = MaterialTheme.colorScheme.onBackground,
+                                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
                                     uncheckedThumbColor = extras.textTertiary,
                                     uncheckedTrackColor = extras.surfaceElevated,
                                     uncheckedBorderColor = MaterialTheme.colorScheme.outline,
@@ -169,8 +169,8 @@ fun OverlayConfigScreen(
                                 onCheckedChange = onAutoPasteOnStopChanged,
                                 modifier = Modifier.testTag("config_autopaste_switch"),
                                 colors = SwitchDefaults.colors(
-                                    checkedThumbColor = MaterialTheme.colorScheme.background,
-                                    checkedTrackColor = MaterialTheme.colorScheme.onBackground,
+                                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
                                     uncheckedThumbColor = extras.textTertiary,
                                     uncheckedTrackColor = extras.surfaceElevated,
                                     uncheckedBorderColor = MaterialTheme.colorScheme.outline,
@@ -195,8 +195,8 @@ fun OverlayConfigScreen(
                                     .testTag("config_start_service"),
                                 shape = RoundedCornerShape(8.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.onBackground,
-                                    contentColor = MaterialTheme.colorScheme.background,
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
                                     disabledContainerColor = extras.tableHeader,
                                     disabledContentColor = extras.textTertiary,
                                 ),
