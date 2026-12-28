@@ -1,4 +1,4 @@
-# SuperWhisper (Android)
+# Bolo! (Android)
 
 Minimalist offline voice typing companion built with Jetpack Compose and **sherpa-onnx** (Whisper `base.en` int8).
 
@@ -37,4 +37,4 @@ This project is licensed under the [GNU General Public License v3.0 or later (GP
 - [tinyasr](https://github.com/dkaraush/tinyasr) & [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) — GPL-3.0-or-later
 - [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) — Apache License 2.0
 - OpenAI Whisper `base.en` weights (via `csukuangfj/sherpa-onnx-whisper-base.en`) — MIT License
-- **Newsreader** & **Plus Jakarta Sans** fonts — SIL Open Font License 1.1
+- **Google Sans Flex** & **Noto Serif** fonts — SIL Open Font License 1.1

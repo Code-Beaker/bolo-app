@@ -168,7 +168,9 @@ fun HomeScreen(
                                 Spacer(Modifier.width(12.dp))
                                 Text(
                                     text = TimeFormatter.formatDuration(uiState.elapsedSeconds),
-                                    style = MonoTimerStyle,
+                                    style = MonoTimerStyle.copy(
+                                        fontFamily = MaterialTheme.typography.labelLarge.fontFamily,
+                                    ),
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Spacer(Modifier.width(14.dp))
@@ -420,7 +422,9 @@ fun HomeScreen(
                             } else {
                                 "No matching transcripts."
                             },
-                            style = SerifItalicEmptyStyle,
+                            style = SerifItalicEmptyStyle.copy(
+                                fontFamily = MaterialTheme.typography.titleLarge.fontFamily,
+                            ),
                             color = extras.textTertiary,
                             textAlign = TextAlign.Center,
                         )

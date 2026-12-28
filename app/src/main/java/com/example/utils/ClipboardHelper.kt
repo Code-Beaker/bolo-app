@@ -10,7 +10,7 @@ object ClipboardHelper {
     fun copyText(
         context: Context,
         text: String,
-        label: String = "SuperWhisper transcription",
+        label: String = "Bolo! transcription",
         showToast: Boolean = false,
     ): Boolean {
         if (text.isBlank()) return false

@@ -15,6 +15,7 @@ import android.os.IBinder
 import android.util.DisplayMetrics
 import android.view.Display
 import android.view.Gravity
+import android.view.View
 import android.view.WindowManager
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -49,6 +50,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -73,11 +75,14 @@ class FloatingOverlayService : Service() {
 
     private var dragAccumX: Float = 0f
     private var dragAccumY: Float = 0f
+    private var savedYBeforeIme: Int? = null
+    private var userDraggedDuringIme: Boolean = false
 
     private var timerJob: Job? = null
     private var permissionWatchJob: Job? = null
     private var processingJob: Job? = null
     private var feedbackJob: Job? = null
+    private var imeVisibilityJob: Job? = null
 
     private val appContainer by lazy { (application as SuperWhisperApp).container }
 
@@ -116,6 +121,7 @@ class FloatingOverlayService : Service() {
 
         startAsForeground()
         attachOverlayIfNeeded()
+        startKeyboardVisibilityObserver()
         OverlayRuntimeState.setRunning(running = true)
         startPermissionWatcher()
         return START_STICKY
@@ -249,7 +255,10 @@ class FloatingOverlayService : Service() {
                 val prefs by prefsFlow.collectAsState()
                 val dragging by isDraggingFlow.collectAsState()
                 val targeted by isOverCloseTargetFlow.collectAsState()
-                SuperWhisperTheme(themeMode = prefs.themeMode) {
+                SuperWhisperTheme(
+                    themeMode = prefs.themeMode,
+                    fontMode = prefs.fontMode,
+                ) {
                     DragToCloseTarget(
                         visible = dragging,
                         isTargeted = targeted,
@@ -270,7 +279,10 @@ class FloatingOverlayService : Service() {
                 val draft by draftFlow.collectAsState()
                 val feedback by feedbackFlow.collectAsState()
 
-                SuperWhisperTheme(themeMode = prefs.themeMode) {
+                SuperWhisperTheme(
+                    themeMode = prefs.themeMode,
+                    fontMode = prefs.fontMode,
+                ) {
                     FloatingOverlayContent(
                         preferences = prefs,
                         phase = phase,
@@ -305,6 +317,12 @@ class FloatingOverlayService : Service() {
             closeTargetView = closeView
             windowManager?.addView(view, params)
             overlayView = view
+            applyKeyboardVisibility(
+                a11yConnected = TextPasteAccessibilityService.isConnected.value,
+                keyboardOpen = TextPasteAccessibilityService.isKeyboardOpen.value,
+                imeTopPx = TextPasteAccessibilityService.imeTopPx.value,
+                phase = phaseFlow.value,
+            )
         } catch (e: Exception) {
             runCatching { windowManager?.removeView(closeView) }
             closeTargetView = null
@@ -317,6 +335,96 @@ class FloatingOverlayService : Service() {
             stopSelf()
         }
     }
+
+    private fun startKeyboardVisibilityObserver() {
+        imeVisibilityJob?.cancel()
+        imeVisibilityJob = serviceScope.launch {
+            combine(
+                TextPasteAccessibilityService.isConnected,
+                TextPasteAccessibilityService.isKeyboardOpen,
+                TextPasteAccessibilityService.imeTopPx,
+                phaseFlow,
+            ) { a11yConnected, keyboardOpen, imeTopPx, phase ->
+                ImeOverlayState(a11yConnected, keyboardOpen, imeTopPx, phase)
+            }.collect { state ->
+                applyKeyboardVisibility(
+                    a11yConnected = state.a11yConnected,
+                    keyboardOpen = state.keyboardOpen,
+                    imeTopPx = state.imeTopPx,
+                    phase = state.phase,
+                )
+            }
+        }
+    }
+
+    private fun applyKeyboardVisibility(
+        a11yConnected: Boolean,
+        keyboardOpen: Boolean,
+        imeTopPx: Int?,
+        phase: OverlayPhase,
+    ) {
+        val view = overlayView ?: return
+        val params = layoutParams ?: return
+        val visible = shouldShowOverlay(
+            phase = phase,
+            a11yConnected = a11yConnected,
+            keyboardOpen = keyboardOpen,
+        )
+
+        if (!visible) {
+            if (view.visibility != View.GONE) {
+                view.visibility = View.GONE
+            }
+            if (isDraggingFlow.value) {
+                isDraggingFlow.value = false
+                isOverCloseTargetFlow.value = false
+            }
+            if (!userDraggedDuringIme) {
+                savedYBeforeIme?.let { restoredY ->
+                    savedYBeforeIme = null
+                    params.y = restoredY
+                    runCatching { windowManager?.updateViewLayout(view, params) }
+                }
+            } else {
+                savedYBeforeIme = null
+                userDraggedDuringIme = false
+            }
+            return
+        }
+
+        if (view.visibility != View.VISIBLE) {
+            view.visibility = View.VISIBLE
+        }
+
+        if (keyboardOpen && imeTopPx != null && !isDraggingFlow.value) {
+            val viewH = view.height.takeIf { it > 0 } ?: dpToPx(44)
+            val targetY = computeYAboveIme(
+                currentY = params.y,
+                viewHeightPx = viewH,
+                imeTopPx = imeTopPx,
+                marginPx = dpToPx(12),
+                minYPx = dpToPx(36),
+            )
+            if (targetY != params.y) {
+                if (savedYBeforeIme == null) {
+                    savedYBeforeIme = params.y
+                }
+                params.y = targetY
+                runCatching { windowManager?.updateViewLayout(view, params) }
+            }
+        } else if (!keyboardOpen && savedYBeforeIme != null && !userDraggedDuringIme) {
+            params.y = savedYBeforeIme!!
+            savedYBeforeIme = null
+            runCatching { windowManager?.updateViewLayout(view, params) }
+        }
+    }
+
+    private data class ImeOverlayState(
+        val a11yConnected: Boolean,
+        val keyboardOpen: Boolean,
+        val imeTopPx: Int?,
+        val phase: OverlayPhase,
+    )
 
     private fun startRecording() {
         if (appContainer.transcriptionEngine.modelState.value != com.example.engine.ModelLoadState.Ready) {
@@ -333,7 +441,7 @@ class FloatingOverlayService : Service() {
         if (!PermissionHelper.hasMicrophonePermission(this)) {
             OverlayRuntimeState.setRunning(
                 running = true,
-                error = "Grant microphone permission in SuperWhisper to dictate.",
+                error = "Grant microphone permission in Bolo! to dictate.",
             )
             showFeedback("Mic permission required")
             return
@@ -547,6 +655,9 @@ class FloatingOverlayService : Service() {
             stopSelfCleanly(disablePreference = true)
             return
         }
+        if (!isOverCloseTargetFlow.value && TextPasteAccessibilityService.isKeyboardOpen.value) {
+            userDraggedDuringIme = true
+        }
         snapHorizontallyToNearestEdge()
     }
 
@@ -639,6 +750,7 @@ class FloatingOverlayService : Service() {
         processingJob?.cancel()
         permissionWatchJob?.cancel()
         feedbackJob?.cancel()
+        imeVisibilityJob?.cancel()
         appContainer.transcriptionEngine.cancelRecording()
         try {
             overlayView?.let { windowManager?.removeView(it) }
@@ -664,6 +776,27 @@ class FloatingOverlayService : Service() {
         private const val NOTIFICATION_ID = 4201
         const val ACTION_START_SERVICE = "com.example.action.START_OVERLAY"
         const val ACTION_STOP_SERVICE = "com.example.action.STOP_OVERLAY"
+
+        internal fun shouldShowOverlay(
+            phase: OverlayPhase,
+            a11yConnected: Boolean,
+            keyboardOpen: Boolean,
+        ): Boolean = when {
+            phase != OverlayPhase.COLLAPSED -> true
+            !a11yConnected -> true
+            else -> keyboardOpen
+        }
+
+        internal fun computeYAboveIme(
+            currentY: Int,
+            viewHeightPx: Int,
+            imeTopPx: Int,
+            marginPx: Int,
+            minYPx: Int,
+        ): Int {
+            val maxAboveIme = (imeTopPx - viewHeightPx - marginPx).coerceAtLeast(minYPx)
+            return if (currentY > maxAboveIme) maxAboveIme else currentY
+        }
 
         fun start(context: Context): Boolean {
             if (!PermissionHelper.canDrawOverlays(context)) {

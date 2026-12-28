@@ -12,6 +12,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.example.models.FontMode
 import com.example.models.ThemeMode
 
 @Immutable
@@ -128,6 +129,7 @@ val SuperWhisperShapes = Shapes(
 @Composable
 fun SuperWhisperTheme(
     themeMode: ThemeMode = ThemeMode.LIGHT,
+    fontMode: FontMode = FontMode.EDITORIAL,
     content: @Composable () -> Unit,
 ) {
     val useDark = when (themeMode) {
@@ -141,7 +143,7 @@ fun SuperWhisperTheme(
     CompositionLocalProvider(LocalSuperWhisperExtras provides extras) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = SuperWhisperTypography,
+            typography = typographyFor(fontMode),
             shapes = SuperWhisperShapes,
             content = content,
         )

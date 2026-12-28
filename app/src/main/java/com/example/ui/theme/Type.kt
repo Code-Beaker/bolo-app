@@ -4,96 +4,118 @@ import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.models.FontMode
 
-val Newsreader = FontFamily(
-    Font(R.font.newsreader, FontWeight.Normal),
-    Font(R.font.newsreader, FontWeight.Medium),
-    Font(R.font.newsreader, FontWeight.SemiBold),
+val NotoSerif = FontFamily(
+    Font(R.font.noto_serif, FontWeight.Normal),
+    Font(R.font.noto_serif, FontWeight.Medium),
+    Font(R.font.noto_serif, FontWeight.SemiBold),
 )
 
-val PlusJakartaSans = FontFamily(
-    Font(R.font.plus_jakarta_sans, FontWeight.Normal),
-    Font(R.font.plus_jakarta_sans, FontWeight.Medium),
-    Font(R.font.plus_jakarta_sans, FontWeight.SemiBold),
-    Font(R.font.plus_jakarta_sans, FontWeight.Bold),
+val GoogleSansFlex = FontFamily(
+    Font(R.font.google_sans_flex, FontWeight.Normal),
+    Font(R.font.google_sans_flex, FontWeight.Medium),
+    Font(R.font.google_sans_flex, FontWeight.SemiBold),
+    Font(R.font.google_sans_flex, FontWeight.Bold),
 )
 
-val SuperWhisperTypography = Typography(
+private val EditorialTypography = buildTypography(
+    serifFamily = NotoSerif,
+    sansFamily = GoogleSansFlex,
+)
+
+private val SystemTypography = buildTypography(
+    serifFamily = FontFamily.Serif,
+    sansFamily = FontFamily.SansSerif,
+)
+
+val SuperWhisperTypography: Typography = EditorialTypography
+
+fun typographyFor(fontMode: FontMode): Typography = when (fontMode) {
+    FontMode.EDITORIAL -> EditorialTypography
+    FontMode.SYSTEM -> SystemTypography
+}
+
+private fun buildTypography(
+    serifFamily: FontFamily,
+    sansFamily: FontFamily,
+): Typography = Typography(
     displaySmall = TextStyle(
-        fontFamily = Newsreader,
+        fontFamily = serifFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 30.sp,
         lineHeight = 36.sp,
         letterSpacing = (-0.3).sp,
     ),
     headlineMedium = TextStyle(
-        fontFamily = Newsreader,
+        fontFamily = serifFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 26.sp,
         lineHeight = 32.sp,
         letterSpacing = (-0.2).sp,
     ),
     headlineSmall = TextStyle(
-        fontFamily = Newsreader,
+        fontFamily = serifFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 21.sp,
         lineHeight = 27.sp,
         letterSpacing = (-0.1).sp,
     ),
     titleLarge = TextStyle(
-        fontFamily = Newsreader,
+        fontFamily = serifFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 20.sp,
         lineHeight = 26.sp,
     ),
     titleMedium = TextStyle(
-        fontFamily = PlusJakartaSans,
+        fontFamily = sansFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 15.sp,
         lineHeight = 21.sp,
     ),
     titleSmall = TextStyle(
-        fontFamily = PlusJakartaSans,
+        fontFamily = sansFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
         lineHeight = 19.sp,
     ),
     bodyLarge = TextStyle(
-        fontFamily = PlusJakartaSans,
+        fontFamily = sansFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 15.sp,
         lineHeight = 22.sp,
     ),
     bodyMedium = TextStyle(
-        fontFamily = PlusJakartaSans,
+        fontFamily = sansFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp,
     ),
     bodySmall = TextStyle(
-        fontFamily = PlusJakartaSans,
+        fontFamily = sansFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 12.5.sp,
         lineHeight = 17.sp,
     ),
     labelLarge = TextStyle(
-        fontFamily = PlusJakartaSans,
+        fontFamily = sansFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 13.5.sp,
         lineHeight = 18.sp,
     ),
     labelMedium = TextStyle(
-        fontFamily = PlusJakartaSans,
+        fontFamily = sansFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 11.5.sp,
         lineHeight = 15.sp,
         letterSpacing = 0.4.sp,
     ),
     labelSmall = TextStyle(
-        fontFamily = PlusJakartaSans,
+        fontFamily = sansFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 11.sp,
         lineHeight = 14.sp,
@@ -102,7 +124,7 @@ val SuperWhisperTypography = Typography(
 )
 
 val MonoTimerStyle = TextStyle(
-    fontFamily = PlusJakartaSans,
+    fontFamily = GoogleSansFlex,
     fontWeight = FontWeight.Medium,
     fontSize = 13.5.sp,
     lineHeight = 18.sp,
@@ -110,9 +132,9 @@ val MonoTimerStyle = TextStyle(
 )
 
 val SerifItalicEmptyStyle = TextStyle(
-    fontFamily = Newsreader,
+    fontFamily = NotoSerif,
     fontWeight = FontWeight.Normal,
     fontSize = 16.sp,
     lineHeight = 22.sp,
-    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+    fontStyle = FontStyle.Italic,
 )
