@@ -1,6 +1,6 @@
 {
   "name": "SuperWhisper",
-  "description": "A minimalist dark-first voice typing companion with a draggable floating pill overlay, live voice visualization, transcription preview, test pad, and local history.",
+  "description": "A minimalist offline voice typing companion with a draggable floating pill overlay, live voice visualization, test pad, and local history.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": []
 }

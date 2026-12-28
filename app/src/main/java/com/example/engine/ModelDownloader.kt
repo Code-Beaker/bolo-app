@@ -21,12 +21,76 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.zip.GZIPInputStream
+
+enum class SpeechModelBackend(
+    val id: String,
+    val displayName: String,
+    val subtitle: String,
+    val dirName: String,
+    val baseUrl: String,
+    val files: List<ModelFileSpec>,
+) {
+    WHISPER_BASE_EN(
+        id = "whisper_base_en",
+        displayName = "Whisper base.en (int8)",
+        subtitle = "English · sherpa-onnx · higher memory",
+        dirName = "model",
+        baseUrl = "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base.en/resolve/main/",
+        files = listOf(
+            ModelFileSpec(
+                fileName = "base.en-encoder.int8.onnx",
+                sizeBytes = 29_120_534L,
+                sha256 = "ef6b936f4c9b1d90a3b68634b60c4ed8576b26172b33c2535ec0e933c9edb823",
+            ),
+            ModelFileSpec(
+                fileName = "base.en-decoder.int8.onnx",
+                sizeBytes = 130_669_978L,
+                sha256 = "f7162ad6db2dbef16cfaeaa7f945b9d7dd9c1b8d472f6aca82f2273d185e4d41",
+            ),
+            ModelFileSpec(
+                fileName = "base.en-tokens.txt",
+                sizeBytes = 835_554L,
+                sha256 = "306cd27f03c1a714eca7108e03d66b7dc042abe8c258b44c199a7ed9838dd930",
+            ),
+        ),
+    ),
+    TINYASR_EN_ES_IT_PT(
+        id = "tinyasr_en_es_it_pt",
+        displayName = "Telegram TinyASR (int4)",
+        subtitle = "EN / ES / IT / PT · ultra-light & fast",
+        dirName = "model_tinyasr",
+        baseUrl = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/",
+        files = listOf(
+            ModelFileSpec(
+                fileName = "en-es-it-pt.tzf.gz",
+                sizeBytes = 32_201_841L,
+                sha256 = "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20",
+                unzippedFileName = "en-es-it-pt.tzf",
+            ),
+            ModelFileSpec(
+                fileName = "silero_vad.onnx.gz",
+                sizeBytes = 1_936_861L,
+                sha256 = "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13",
+                unzippedFileName = "silero_vad.onnx",
+            ),
+        ),
+    ),
+    ;
+
+    val totalDownloadBytes: Long get() = files.sumOf { it.sizeBytes }
+    val requiredFreeBytes: Long get() = totalDownloadBytes + ModelDownloader.SAFETY_BUFFER_BYTES
+}
 
 data class ModelFileSpec(
     val fileName: String,
     val sizeBytes: Long,
     val sha256: String,
-)
+    val unzippedFileName: String? = null,
+) {
+    val finalFileName: String get() = unzippedFileName ?: fileName
+    val isGzipped: Boolean get() = unzippedFileName != null
+}
 
 sealed interface ModelDownloadState {
     data object NeedsDownload : ModelDownloadState
@@ -51,28 +115,67 @@ sealed interface ModelDownloadState {
 }
 
 /**
- * Downloads and verifies the offline Whisper `base.en` int8 model files into
- * `filesDir/model` using only standard JDK/Android APIs (no extra libraries).
- * Supports resuming interrupted downloads via `.part` files and verifies
- * SHA-256 checksums before moving files to their final paths.
+ * Downloads and verifies offline speech models into `filesDir/<backend.dirName>`
+ * using only standard JDK/Android APIs (no extra libraries). Supports resuming
+ * interrupted downloads via `.part` files, verifies SHA-256 checksums before
+ * renaming, and decompresses `.gz` packs for Telegram TinyASR.
  */
 class ModelDownloader(
     private val context: Context,
     private val scope: CoroutineScope,
-    val modelDir: File = File(context.filesDir, MODEL_DIR_NAME),
 ) {
+    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private val _selectedBackend = MutableStateFlow(loadInitialBackend())
+    val selectedBackend: StateFlow<SpeechModelBackend> = _selectedBackend.asStateFlow()
+
+    val modelDir: File
+        get() = dirFor(SpeechModelBackend.WHISPER_BASE_EN)
+
     private val _state = MutableStateFlow<ModelDownloadState>(
-        if (hasAllModelFiles(modelDir)) ModelDownloadState.Ready else ModelDownloadState.NeedsDownload,
+        if (hasAllFiles(_selectedBackend.value)) {
+            ModelDownloadState.Ready
+        } else {
+            ModelDownloadState.NeedsDownload
+        },
     )
     val state: StateFlow<ModelDownloadState> = _state.asStateFlow()
 
     private var downloadJob: Job? = null
 
-    fun hasAllFiles(): Boolean = hasAllModelFiles(modelDir)
+    private fun loadInitialBackend(): SpeechModelBackend {
+        val savedId = prefs.getString(KEY_BACKEND, null)
+        SpeechModelBackend.entries.firstOrNull { it.id == savedId }?.let { return it }
+        if (hasAllFiles(SpeechModelBackend.TINYASR_EN_ES_IT_PT)) {
+            return SpeechModelBackend.TINYASR_EN_ES_IT_PT
+        }
+        return SpeechModelBackend.WHISPER_BASE_EN
+    }
+
+    fun dirFor(backend: SpeechModelBackend): File = File(context.filesDir, backend.dirName)
+
+    fun hasAllFiles(backend: SpeechModelBackend = _selectedBackend.value): Boolean {
+        return hasAllModelFiles(dirFor(backend), backend)
+    }
+
+    fun selectBackend(backend: SpeechModelBackend) {
+        if (downloadJob?.isActive == true) {
+            downloadJob?.cancel()
+            downloadJob = null
+        }
+        _selectedBackend.value = backend
+        prefs.edit().putString(KEY_BACKEND, backend.id).apply()
+        _state.value = if (hasAllFiles(backend)) {
+            ModelDownloadState.Ready
+        } else {
+            ModelDownloadState.NeedsDownload
+        }
+    }
 
     fun refreshReadiness() {
         if (downloadJob?.isActive == true) return
-        _state.value = if (hasAllModelFiles(modelDir)) {
+        val backend = _selectedBackend.value
+        _state.value = if (hasAllFiles(backend)) {
             ModelDownloadState.Ready
         } else {
             ModelDownloadState.NeedsDownload
@@ -81,20 +184,21 @@ class ModelDownloader(
 
     fun availableStorageBytes(): Long {
         return try {
-            val target = if (modelDir.exists()) modelDir else context.filesDir
-            val stat = StatFs(target.absolutePath)
-            stat.availableBytes
+            val target = dirFor(_selectedBackend.value).let { if (it.exists()) it else context.filesDir }
+            StatFs(target.absolutePath).availableBytes
         } catch (_: Exception) {
             0L
         }
     }
 
-    fun hasEnoughStorage(): Boolean {
-        val remaining = (TOTAL_BYTES - alreadyDownloadedBytes()).coerceAtLeast(0L)
+    fun hasEnoughStorage(backend: SpeechModelBackend = _selectedBackend.value): Boolean {
+        val remaining = (backend.totalDownloadBytes - alreadyDownloadedBytes(backend)).coerceAtLeast(0L)
         return availableStorageBytes() >= remaining + SAFETY_BUFFER_BYTES
     }
 
-    fun alreadyDownloadedBytes(): Long = computeDownloadedBytes(modelDir)
+    fun alreadyDownloadedBytes(backend: SpeechModelBackend = _selectedBackend.value): Long {
+        return computeDownloadedBytes(dirFor(backend), backend)
+    }
 
     fun isOnMeteredNetwork(): Boolean {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
@@ -108,46 +212,55 @@ class ModelDownloader(
         }
     }
 
-    fun startDownload(onReady: () -> Unit = {}) {
+    fun startDownload(onReady: (SpeechModelBackend) -> Unit = {}) {
+        val backend = _selectedBackend.value
+        val targetDir = dirFor(backend)
         if (downloadJob?.isActive == true) return
-        if (hasAllModelFiles(modelDir)) {
+        if (hasAllFiles(backend)) {
             _state.value = ModelDownloadState.Ready
-            onReady()
+            onReady(backend)
             return
         }
-        if (!hasEnoughStorage()) {
+        if (!hasEnoughStorage(backend)) {
             _state.value = ModelDownloadState.Error(
-                message = "Not enough free storage. Please free up at least ${formatMb(REQUIRED_BYTES)} and retry.",
-                bytesDownloaded = alreadyDownloadedBytes(),
-                totalBytes = TOTAL_BYTES,
+                message = "Not enough free storage. Please free up at least ${formatMb(backend.requiredFreeBytes)} and retry.",
+                bytesDownloaded = alreadyDownloadedBytes(backend),
+                totalBytes = backend.totalDownloadBytes,
             )
             return
         }
 
         downloadJob = scope.launch(Dispatchers.IO) {
             try {
-                if (!modelDir.exists() && !modelDir.mkdirs()) {
+                if (!targetDir.exists() && !targetDir.mkdirs()) {
                     throw IOException("Could not create model directory.")
                 }
 
                 var completedBytes = 0L
-                for ((index, spec) in MODEL_FILES.withIndex()) {
-                    val finalFile = File(modelDir, spec.fileName)
-                    if (finalFile.exists() && finalFile.length() == spec.sizeBytes) {
-                        _state.value = ModelDownloadState.Verifying(
-                            currentFileName = spec.fileName,
-                            fileIndex = index + 1,
-                            totalFiles = MODEL_FILES.size,
-                        )
-                        if (verifySha256(finalFile, spec.sha256)) {
+                for ((index, spec) in backend.files.withIndex()) {
+                    val finalFile = File(targetDir, spec.finalFileName)
+                    if (isFinalFilePresent(finalFile, spec)) {
+                        if (!spec.isGzipped) {
+                            _state.value = ModelDownloadState.Verifying(
+                                currentFileName = spec.fileName,
+                                fileIndex = index + 1,
+                                totalFiles = backend.files.size,
+                            )
+                            if (verifySha256(finalFile, spec.sha256)) {
+                                completedBytes += spec.sizeBytes
+                                continue
+                            } else {
+                                finalFile.delete()
+                            }
+                        } else {
                             completedBytes += spec.sizeBytes
                             continue
-                        } else {
-                            finalFile.delete()
                         }
                     }
 
                     downloadSingleFile(
+                        backend = backend,
+                        targetDir = targetDir,
                         spec = spec,
                         fileIndex = index + 1,
                         completedBytesBefore = completedBytes,
@@ -157,15 +270,15 @@ class ModelDownloader(
 
                 _state.value = ModelDownloadState.Ready
                 withContext(Dispatchers.Main) {
-                    onReady()
+                    onReady(backend)
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _state.value = ModelDownloadState.Error(
                     message = e.message ?: "Download failed. Check your connection and try again.",
-                    bytesDownloaded = alreadyDownloadedBytes(),
-                    totalBytes = TOTAL_BYTES,
+                    bytesDownloaded = alreadyDownloadedBytes(backend),
+                    totalBytes = backend.totalDownloadBytes,
                 )
             }
         }
@@ -178,12 +291,15 @@ class ModelDownloader(
     }
 
     private suspend fun downloadSingleFile(
+        backend: SpeechModelBackend,
+        targetDir: File,
         spec: ModelFileSpec,
         fileIndex: Int,
         completedBytesBefore: Long,
     ) {
-        val partFile = File(modelDir, "${spec.fileName}.part")
-        val finalFile = File(modelDir, spec.fileName)
+        val partFile = File(targetDir, "${spec.fileName}.part")
+        val finalFile = File(targetDir, spec.finalFileName)
+        val totalBytes = backend.totalDownloadBytes
         var existingBytes = if (partFile.exists()) partFile.length() else 0L
 
         if (existingBytes > spec.sizeBytes) {
@@ -192,7 +308,7 @@ class ModelDownloader(
         }
 
         if (existingBytes < spec.sizeBytes) {
-            val url = "$BASE_URL${spec.fileName}"
+            val url = "${backend.baseUrl}${spec.fileName}"
             val conn = openWithRedirects(url, existingBytes)
             try {
                 val code = conn.responseCode
@@ -202,10 +318,7 @@ class ModelDownloader(
                         existingBytes = 0L
                         false
                     }
-                    416 -> {
-                        // Range not satisfiable: assume .part reached/exceeded server size and verify below.
-                        return
-                    }
+                    416 -> return
                     else -> throw IOException("Server returned HTTP $code for ${spec.fileName}.")
                 }
 
@@ -213,9 +326,9 @@ class ModelDownloader(
                 _state.value = ModelDownloadState.Downloading(
                     currentFileName = spec.fileName,
                     fileIndex = fileIndex,
-                    totalFiles = MODEL_FILES.size,
+                    totalFiles = backend.files.size,
                     bytesDownloaded = completedBytesBefore + fileDownloaded,
-                    totalBytes = TOTAL_BYTES,
+                    totalBytes = totalBytes,
                 )
 
                 val buffer = ByteArray(BUFFER_SIZE_BYTES)
@@ -235,9 +348,9 @@ class ModelDownloader(
                                 _state.value = ModelDownloadState.Downloading(
                                     currentFileName = spec.fileName,
                                     fileIndex = fileIndex,
-                                    totalFiles = MODEL_FILES.size,
+                                    totalFiles = backend.files.size,
                                     bytesDownloaded = completedBytesBefore + fileDownloaded,
-                                    totalBytes = TOTAL_BYTES,
+                                    totalBytes = totalBytes,
                                 )
                             }
                         }
@@ -252,7 +365,7 @@ class ModelDownloader(
         _state.value = ModelDownloadState.Verifying(
             currentFileName = spec.fileName,
             fileIndex = fileIndex,
-            totalFiles = MODEL_FILES.size,
+            totalFiles = backend.files.size,
         )
 
         if (!partFile.exists() || !verifySha256(partFile, spec.sha256)) {
@@ -260,11 +373,28 @@ class ModelDownloader(
             throw IOException("Checksum verification failed for ${spec.fileName}. Please retry.")
         }
 
-        if (finalFile.exists()) {
-            finalFile.delete()
-        }
-        if (!partFile.renameTo(finalFile)) {
-            throw IOException("Failed to finalize ${spec.fileName}.")
+        if (spec.isGzipped) {
+            val tempOut = File(targetDir, "${spec.finalFileName}.tmp")
+            try {
+                GZIPInputStream(FileInputStream(partFile)).use { gz ->
+                    FileOutputStream(tempOut).use { out ->
+                        gz.copyTo(out, BUFFER_SIZE_BYTES)
+                    }
+                }
+                if (finalFile.exists()) finalFile.delete()
+                if (!tempOut.renameTo(finalFile)) {
+                    throw IOException("Failed to finalize ${spec.finalFileName}.")
+                }
+                partFile.delete()
+            } catch (e: Exception) {
+                tempOut.delete()
+                throw e
+            }
+        } else {
+            if (finalFile.exists()) finalFile.delete()
+            if (!partFile.renameTo(finalFile)) {
+                throw IOException("Failed to finalize ${spec.finalFileName}.")
+            }
         }
     }
 
@@ -304,29 +434,12 @@ class ModelDownloader(
     }
 
     companion object {
+        private const val PREFS_NAME = "superwhisper_model_prefs"
+        private const val KEY_BACKEND = "selected_backend"
+
         const val MODEL_DIR_NAME = "model"
-        const val BASE_URL =
-            "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base.en/resolve/main/"
-
-        val MODEL_FILES = listOf(
-            ModelFileSpec(
-                fileName = "base.en-encoder.int8.onnx",
-                sizeBytes = 29_120_534L,
-                sha256 = "ef6b936f4c9b1d90a3b68634b60c4ed8576b26172b33c2535ec0e933c9edb823",
-            ),
-            ModelFileSpec(
-                fileName = "base.en-decoder.int8.onnx",
-                sizeBytes = 130_669_978L,
-                sha256 = "f7162ad6db2dbef16cfaeaa7f945b9d7dd9c1b8d472f6aca82f2273d185e4d41",
-            ),
-            ModelFileSpec(
-                fileName = "base.en-tokens.txt",
-                sizeBytes = 835_554L,
-                sha256 = "306cd27f03c1a714eca7108e03d66b7dc042abe8c258b44c199a7ed9838dd930",
-            ),
-        )
-
-        val TOTAL_BYTES: Long = MODEL_FILES.sumOf { it.sizeBytes }
+        val MODEL_FILES: List<ModelFileSpec> = SpeechModelBackend.WHISPER_BASE_EN.files
+        val TOTAL_BYTES: Long = SpeechModelBackend.WHISPER_BASE_EN.totalDownloadBytes
         const val SAFETY_BUFFER_BYTES: Long = 50L * 1024L * 1024L
         val REQUIRED_BYTES: Long = TOTAL_BYTES + SAFETY_BUFFER_BYTES
 
@@ -336,18 +449,28 @@ class ModelDownloader(
         private const val READ_TIMEOUT_MS = 30_000
         private const val MAX_REDIRECTS = 6
 
-        fun hasAllModelFiles(dir: File): Boolean {
-            return MODEL_FILES.all { spec ->
-                val f = File(dir, spec.fileName)
-                f.exists() && f.isFile && f.length() == spec.sizeBytes
+        private fun isFinalFilePresent(file: File, spec: ModelFileSpec): Boolean {
+            if (!file.exists() || !file.isFile) return false
+            return if (spec.isGzipped) file.length() > 0L else file.length() == spec.sizeBytes
+        }
+
+        fun hasAllModelFiles(
+            dir: File,
+            backend: SpeechModelBackend = SpeechModelBackend.WHISPER_BASE_EN,
+        ): Boolean {
+            return backend.files.all { spec ->
+                isFinalFilePresent(File(dir, spec.finalFileName), spec)
             }
         }
 
-        internal fun computeDownloadedBytes(dir: File): Long {
+        internal fun computeDownloadedBytes(
+            dir: File,
+            backend: SpeechModelBackend = SpeechModelBackend.WHISPER_BASE_EN,
+        ): Long {
             if (!dir.exists()) return 0L
-            return MODEL_FILES.sumOf { spec ->
-                val finalFile = File(dir, spec.fileName)
-                if (finalFile.exists() && finalFile.length() == spec.sizeBytes) {
+            return backend.files.sumOf { spec ->
+                val finalFile = File(dir, spec.finalFileName)
+                if (isFinalFilePresent(finalFile, spec)) {
                     spec.sizeBytes
                 } else {
                     val partFile = File(dir, "${spec.fileName}.part")

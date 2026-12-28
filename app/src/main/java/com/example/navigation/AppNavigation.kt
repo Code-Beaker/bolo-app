@@ -138,12 +138,14 @@ fun SuperWhisperRoot(
     val appContainer = remember(context) {
         (context.applicationContext as SuperWhisperApp).container
     }
+    val selectedBackend by appContainer.modelDownloader.selectedBackend.collectAsStateWithLifecycle()
     val downloadState by appContainer.modelDownloader.state.collectAsStateWithLifecycle()
     val modelLoadState by appContainer.transcriptionEngine.modelState.collectAsStateWithLifecycle()
     val isModelDownloaded = downloadState is ModelDownloadState.Ready
     val isModelReady = modelLoadState is ModelLoadState.Ready
 
-    LaunchedEffect(isModelDownloaded) {
+    LaunchedEffect(selectedBackend, isModelDownloaded) {
+        appContainer.switchableEngine.selectBackend(selectedBackend)
         if (isModelDownloaded) {
             appContainer.transcriptionEngine.warmUp()
         }
@@ -253,12 +255,18 @@ fun SuperWhisperRoot(
 
         if (!isModelDownloaded) {
             ModelSetupScreen(
+                selectedBackend = selectedBackend,
+                onSelectBackend = { backend ->
+                    appContainer.modelDownloader.selectBackend(backend)
+                    appContainer.switchableEngine.selectBackend(backend)
+                },
                 downloadState = downloadState,
                 availableStorageBytes = appContainer.modelDownloader.availableStorageBytes(),
-                hasEnoughStorage = appContainer.modelDownloader.hasEnoughStorage(),
+                hasEnoughStorage = appContainer.modelDownloader.hasEnoughStorage(selectedBackend),
                 isMeteredNetwork = appContainer.modelDownloader.isOnMeteredNetwork(),
                 onStartDownload = {
-                    appContainer.modelDownloader.startDownload {
+                    appContainer.modelDownloader.startDownload { backend ->
+                        appContainer.switchableEngine.selectBackend(backend)
                         appContainer.transcriptionEngine.warmUp()
                     }
                 },

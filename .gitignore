@@ -21,3 +21,4 @@ debug.keystore
 # Large downloaded offline STT binaries (fetch via README instructions)
 app/libs/*.aar
 app/src/main/assets/sherpa-onnx-whisper-*/
+app/src/main/jniLibs/arm64-v8a/libtinyasr_jni.so
