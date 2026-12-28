@@ -1,6 +1,5 @@
 package com.example.engine
 
-import android.content.Context
 import android.util.Log
 import com.example.models.DictationDraft
 import com.example.models.TranscriptionSource
@@ -20,24 +19,31 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.File
 import kotlin.math.abs
 import kotlin.math.sin
 
 /**
- * Fully offline speech-to-text engine powered by sherpa-onnx and the bundled
- * Whisper `base.en` int8 assets. Loads the model once on [Dispatchers.IO],
+ * Fully offline speech-to-text engine powered by sherpa-onnx and Whisper
+ * `base.en` int8 files stored under `filesDir/model` (loaded via absolute file
+ * paths with `assetManager = null`). Loads the model once on [Dispatchers.IO],
  * captures 16 kHz mono audio via [PcmAudioRecorder], and transcribes on stop.
  */
 class SherpaOnnxTranscriptionEngine(
-    private val context: Context,
+    private val modelDir: File,
     private val scope: CoroutineScope,
-    private val modelAssetDir: String = DEFAULT_MODEL_ASSET_DIR,
 ) : TranscriptionEngine {
 
     override val engineName: String = "sherpa-onnx Whisper base.en (int8)"
     override val isSimulated: Boolean = false
 
-    private val _modelState = MutableStateFlow<ModelLoadState>(ModelLoadState.Loading)
+    private val _modelState = MutableStateFlow<ModelLoadState>(
+        if (ModelDownloader.hasAllModelFiles(modelDir)) {
+            ModelLoadState.Loading
+        } else {
+            ModelLoadState.NotDownloaded
+        },
+    )
     override val modelState: StateFlow<ModelLoadState> = _modelState.asStateFlow()
 
     private val recorder = PcmAudioRecorder(scope)
@@ -47,12 +53,20 @@ class SherpaOnnxTranscriptionEngine(
     private var loadDeferred: CompletableDeferred<Result<OfflineRecognizer>>? = null
 
     override fun warmUp() {
+        if (!ModelDownloader.hasAllModelFiles(modelDir)) {
+            _modelState.value = ModelLoadState.NotDownloaded
+            return
+        }
         scope.launch(Dispatchers.IO) {
             ensureRecognizerLoaded()
         }
     }
 
     private suspend fun ensureRecognizerLoaded(): Result<OfflineRecognizer> {
+        if (!ModelDownloader.hasAllModelFiles(modelDir)) {
+            _modelState.value = ModelLoadState.NotDownloaded
+            return Result.failure(IllegalStateException("Offline speech model has not been downloaded yet."))
+        }
         val deferred = initMutex.withLock {
             recognizer?.let { return Result.success(it) }
             loadDeferred?.let { return@withLock it }
@@ -61,6 +75,9 @@ class SherpaOnnxTranscriptionEngine(
             _modelState.value = ModelLoadState.Loading
             scope.launch(Dispatchers.IO) {
                 val result = runCatching {
+                    val encoderFile = File(modelDir, "base.en-encoder.int8.onnx")
+                    val decoderFile = File(modelDir, "base.en-decoder.int8.onnx")
+                    val tokensFile = File(modelDir, "base.en-tokens.txt")
                     val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
                     val config = OfflineRecognizerConfig(
                         featConfig = FeatureConfig(
@@ -69,23 +86,23 @@ class SherpaOnnxTranscriptionEngine(
                         ),
                         modelConfig = OfflineModelConfig(
                             whisper = OfflineWhisperModelConfig(
-                                encoder = "$modelAssetDir/base.en-encoder.int8.onnx",
-                                decoder = "$modelAssetDir/base.en-decoder.int8.onnx",
+                                encoder = encoderFile.absolutePath,
+                                decoder = decoderFile.absolutePath,
                                 language = "en",
                                 task = "transcribe",
                             ),
-                            tokens = "$modelAssetDir/base.en-tokens.txt",
+                            tokens = tokensFile.absolutePath,
                             numThreads = threads,
                             provider = "cpu",
                         ),
                     )
-                    OfflineRecognizer(assetManager = context.assets, config = config)
+                    OfflineRecognizer(assetManager = null, config = config)
                 }
                 initMutex.withLock {
                     result.onSuccess { loaded ->
                         recognizer = loaded
                         _modelState.value = ModelLoadState.Ready
-                        Log.i(TAG, "Loaded Whisper base.en int8 model from assets/$modelAssetDir")
+                        Log.i(TAG, "Loaded Whisper base.en int8 model from ${modelDir.absolutePath}")
                     }.onFailure { err ->
                         loadDeferred = null
                         val message = err.message ?: "Failed to load offline Whisper model."
@@ -100,7 +117,21 @@ class SherpaOnnxTranscriptionEngine(
         return deferred.await()
     }
 
-    override fun startRecording(): Result<Unit> = recorder.start()
+    override fun startRecording(): Result<Unit> {
+        if (_modelState.value != ModelLoadState.Ready) {
+            return Result.failure(
+                IllegalStateException(
+                    when (val state = _modelState.value) {
+                        ModelLoadState.NotDownloaded -> "Download the speech model first."
+                        ModelLoadState.Loading -> "Speech model is still loading…"
+                        is ModelLoadState.Error -> state.message
+                        ModelLoadState.Ready -> ""
+                    },
+                ),
+            )
+        }
+        return recorder.start()
+    }
 
     override fun pauseRecording() {
         recorder.pause()
@@ -194,6 +225,5 @@ class SherpaOnnxTranscriptionEngine(
 
     companion object {
         private const val TAG = "SherpaWhisperEngine"
-        const val DEFAULT_MODEL_ASSET_DIR = "sherpa-onnx-whisper-base.en"
     }
 }

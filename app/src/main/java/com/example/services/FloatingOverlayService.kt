@@ -319,6 +319,17 @@ class FloatingOverlayService : Service() {
     }
 
     private fun startRecording() {
+        if (appContainer.transcriptionEngine.modelState.value != com.example.engine.ModelLoadState.Ready) {
+            val msg = when (val s = appContainer.transcriptionEngine.modelState.value) {
+                com.example.engine.ModelLoadState.NotDownloaded -> "Download model in app first"
+                com.example.engine.ModelLoadState.Loading -> "Model loading…"
+                is com.example.engine.ModelLoadState.Error -> s.message
+                com.example.engine.ModelLoadState.Ready -> ""
+            }
+            OverlayRuntimeState.setRunning(running = true, error = msg)
+            showFeedback(msg)
+            return
+        }
         if (!PermissionHelper.hasMicrophonePermission(this)) {
             OverlayRuntimeState.setRunning(
                 running = true,

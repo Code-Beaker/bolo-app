@@ -124,7 +124,10 @@ fun HomeScreen(
                         .fillMaxWidth()
                         .height(64.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .clickable(enabled = !isProcessing, onClick = onTapToSpeak)
+                        .clickable(
+                            enabled = !isProcessing && uiState.isModelReady,
+                            onClick = onTapToSpeak,
+                        )
                         .testTag("home_tap_to_speak_button"),
                     shape = RoundedCornerShape(10.dp),
                     color = MaterialTheme.colorScheme.surface,
@@ -215,6 +218,7 @@ fun HomeScreen(
                 ) {
                     OutlinedButton(
                         onClick = onToggleFloatingMic,
+                        enabled = uiState.isServiceRunning || uiState.isModelReady,
                         modifier = Modifier
                             .weight(1f)
                             .height(42.dp)

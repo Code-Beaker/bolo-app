@@ -69,7 +69,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.SuperWhisperApp
 import com.example.components.ReadyStatusIndicator
+import com.example.engine.ModelDownloadState
+import com.example.engine.ModelLoadState
 import com.example.models.OverlayPhase
 import com.example.models.ThemeMode
 import com.example.screens.dictionary.DictionaryScreen
@@ -79,6 +82,7 @@ import com.example.screens.home.HomeViewModel
 import com.example.screens.overlayconfig.OverlayConfigScreen
 import com.example.screens.settings.SettingsScreen
 import com.example.screens.settings.SettingsViewModel
+import com.example.screens.setup.ModelSetupScreen
 import com.example.ui.theme.LocalSuperWhisperExtras
 import com.example.ui.theme.SuperWhisperTheme
 import com.example.utils.PermissionHelper
@@ -130,6 +134,20 @@ fun SuperWhisperRoot(
     val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
     val dictionaryState by dictionaryViewModel.uiState.collectAsStateWithLifecycle()
     val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
+
+    val appContainer = remember(context) {
+        (context.applicationContext as SuperWhisperApp).container
+    }
+    val downloadState by appContainer.modelDownloader.state.collectAsStateWithLifecycle()
+    val modelLoadState by appContainer.transcriptionEngine.modelState.collectAsStateWithLifecycle()
+    val isModelDownloaded = downloadState is ModelDownloadState.Ready
+    val isModelReady = modelLoadState is ModelLoadState.Ready
+
+    LaunchedEffect(isModelDownloaded) {
+        if (isModelDownloaded) {
+            appContainer.transcriptionEngine.warmUp()
+        }
+    }
 
     var pendingStartAfterPermission by remember { mutableStateOf(false) }
     var pendingDictationAfterMic by remember { mutableStateOf(false) }
@@ -233,6 +251,21 @@ fun SuperWhisperRoot(
         val currentRoute = navBackStackEntry?.destination?.route
         val showEditorialChrome = currentRoute in editorialTabs.map { it.route }
 
+        if (!isModelDownloaded) {
+            ModelSetupScreen(
+                downloadState = downloadState,
+                availableStorageBytes = appContainer.modelDownloader.availableStorageBytes(),
+                hasEnoughStorage = appContainer.modelDownloader.hasEnoughStorage(),
+                isMeteredNetwork = appContainer.modelDownloader.isOnMeteredNetwork(),
+                onStartDownload = {
+                    appContainer.modelDownloader.startDownload {
+                        appContainer.transcriptionEngine.warmUp()
+                    }
+                },
+            )
+            return@SuperWhisperTheme
+        }
+
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = MaterialTheme.colorScheme.background,
@@ -241,11 +274,15 @@ fun SuperWhisperRoot(
             topBar = {
                 if (showEditorialChrome) {
                     val statusLabel = when {
+                        modelLoadState is ModelLoadState.Loading -> "Loading…"
+                        modelLoadState is ModelLoadState.Error -> "Model error"
                         homeState.dictationPhase == OverlayPhase.RECORDING -> "Recording"
                         homeState.isServiceRunning -> "Live"
                         else -> "Ready"
                     }
                     val statusColor = when {
+                        modelLoadState is ModelLoadState.Loading -> extras.statusWarning
+                        modelLoadState is ModelLoadState.Error -> extras.statusStop
                         homeState.dictationPhase == OverlayPhase.RECORDING -> extras.statusStop
                         else -> extras.statusReady
                     }
@@ -280,8 +317,9 @@ fun SuperWhisperRoot(
             ) {
                 composable(Routes.DICTATE) {
                     HomeScreen(
-                        uiState = homeState,
+                        uiState = homeState.copy(isModelReady = isModelReady),
                         onTapToSpeak = {
+                            if (!isModelReady) return@HomeScreen
                             val needsMic = homeState.dictationPhase == OverlayPhase.COLLAPSED ||
                                 homeState.dictationPhase == OverlayPhase.PREVIEW
                             if (needsMic && !PermissionHelper.hasMicrophonePermission(context)) {
@@ -292,6 +330,7 @@ fun SuperWhisperRoot(
                             }
                         },
                         onStartInlineDictation = {
+                            if (!isModelReady) return@HomeScreen
                             if (!PermissionHelper.hasMicrophonePermission(context)) {
                                 pendingDictationAfterMic = true
                                 micLauncher.launch(Manifest.permission.RECORD_AUDIO)
