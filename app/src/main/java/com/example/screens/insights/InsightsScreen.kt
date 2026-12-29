@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.components.EditorialCard
 import com.example.ui.theme.LocalSuperWhisperExtras
 import com.example.ui.theme.SerifItalicEmptyStyle
@@ -125,6 +126,7 @@ fun InsightsScreen(
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
                                 text = "Dictations recorded",
@@ -133,7 +135,11 @@ fun InsightsScreen(
                             )
                             Text(
                                 text = "${stats.todayDictations}",
-                                style = MaterialTheme.typography.titleSmall,
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontFamily = MaterialTheme.typography.labelLarge.fontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = (-0.4).sp,
+                                ),
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
@@ -141,6 +147,7 @@ fun InsightsScreen(
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
                                 text = "Words dictated",
@@ -149,7 +156,11 @@ fun InsightsScreen(
                             )
                             Text(
                                 text = "${stats.todayWords}",
-                                style = MaterialTheme.typography.titleSmall,
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontFamily = MaterialTheme.typography.labelLarge.fontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = (-0.4).sp,
+                                ),
                                 color = accent,
                             )
                         }
@@ -157,6 +168,7 @@ fun InsightsScreen(
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
                                 text = "Avg. words per dictation",
@@ -165,7 +177,11 @@ fun InsightsScreen(
                             )
                             Text(
                                 text = "${stats.averageWordsPerDictation}",
-                                style = MaterialTheme.typography.titleSmall,
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontFamily = MaterialTheme.typography.labelLarge.fontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = (-0.4).sp,
+                                ),
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
@@ -328,17 +344,27 @@ private fun StatCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(horizontal = 18.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.5.sp,
+                ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
                 text = value,
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.displaySmall.copy(
+                    fontFamily = MaterialTheme.typography.labelLarge.fontFamily,
+                    fontSize = 36.sp,
+                    lineHeight = 40.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-1.0).sp,
+                ),
+                maxLines = 1,
                 color = if (accentValue) {
                     MaterialTheme.colorScheme.primary
                 } else {

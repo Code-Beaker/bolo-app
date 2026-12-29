@@ -63,7 +63,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -82,7 +81,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.SuperWhisperApp
+import com.example.components.BackdropBlurState
 import com.example.components.ReadyStatusIndicator
+import com.example.components.backdropBlurEffect
+import com.example.components.backdropBlurSource
+import com.example.components.rememberBackdropBlurState
 import com.example.engine.ModelDownloadState
 import com.example.engine.ModelLoadState
 import com.example.models.OverlayPhase
@@ -367,6 +370,7 @@ fun SuperWhisperRoot(
         }
 
         val blurEnabled = settingsState.preferences.blurEffectsEnabled
+        val backdropBlurState = rememberBackdropBlurState(enabled = blurEnabled)
         val safeDrawingPadding = WindowInsets.safeDrawing.asPaddingValues()
         val topOverlayPadding = safeDrawingPadding.calculateTopPadding() + 72.dp
         val bottomOverlayPadding = safeDrawingPadding.calculateBottomPadding() + 84.dp
@@ -404,7 +408,9 @@ fun SuperWhisperRoot(
                         fadeOut(tween(140, easing = FastOutSlowInEasing)) +
                             slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { it / 14 }
                     },
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .backdropBlurSource(backdropBlurState),
                 ) {
                     composable(Routes.MAIN_TABS) {
                         HorizontalPager(
@@ -670,6 +676,7 @@ fun SuperWhisperRoot(
                         statusColor = statusColor,
                         isDarkActive = isDarkActive,
                         blurEnabled = blurEnabled,
+                        backdropBlurState = backdropBlurState,
                         onToggleTheme = {
                             val next = if (isDarkActive) ThemeMode.LIGHT else ThemeMode.DARK
                             settingsViewModel.setThemeMode(next)
@@ -680,6 +687,7 @@ fun SuperWhisperRoot(
                     FloatingPillBottomNav(
                         selectedTabIndex = pagerState.currentPage,
                         blurEnabled = blurEnabled,
+                        backdropBlurState = backdropBlurState,
                         onSelectTab = { index ->
                             scope.launch {
                                 pagerState.animateScrollToPage(
@@ -810,6 +818,7 @@ private fun EditorialTopHeader(
     statusColor: Color,
     isDarkActive: Boolean,
     blurEnabled: Boolean,
+    backdropBlurState: BackdropBlurState,
     onToggleTheme: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -817,13 +826,25 @@ private fun EditorialTopHeader(
     val baseBg = MaterialTheme.colorScheme.background
 
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (blurEnabled) {
+                    Modifier.backdropBlurEffect(
+                        state = backdropBlurState,
+                        tint = baseBg.copy(alpha = if (backdropBlurState.isSupported) 0.56f else 0.84f),
+                        blurRadius = 22.dp,
+                        progressiveTopFadeFraction = 0.30f,
+                    )
+                } else {
+                    Modifier.background(baseBg)
+                },
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(if (blurEnabled) baseBg.copy(alpha = 0.80f) else baseBg)
                 .windowInsetsPadding(
                     WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 ),
@@ -854,7 +875,7 @@ private fun EditorialTopHeader(
 
                     Surface(
                         shape = CircleShape,
-                        color = if (blurEnabled) extras.surfaceElevated.copy(alpha = 0.86f) else extras.surfaceElevated,
+                        color = if (blurEnabled) extras.surfaceElevated.copy(alpha = 0.82f) else extras.surfaceElevated,
                         border = BorderStroke(1.dp, extras.outlineSubtle),
                         modifier = Modifier
                             .heightIn(min = 44.dp)
@@ -878,22 +899,8 @@ private fun EditorialTopHeader(
         }
 
         if (blurEnabled) {
-            // Lightweight progressive vertical fade scrim under the top bar (120 Hz friendly)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(28.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            colorStops = arrayOf(
-                                0.0f to baseBg.copy(alpha = 0.80f),
-                                0.35f to baseBg.copy(alpha = 0.44f),
-                                0.72f to baseBg.copy(alpha = 0.14f),
-                                1.0f to Color.Transparent,
-                            ),
-                        ),
-                    ),
-            )
+            // Tail height masked progressively by DstIn inside backdropBlurEffect
+            Spacer(Modifier.height(26.dp))
         } else {
             HorizontalDivider(color = extras.outlineSubtle)
         }
@@ -904,6 +911,7 @@ private fun EditorialTopHeader(
 private fun FloatingPillBottomNav(
     selectedTabIndex: Int,
     blurEnabled: Boolean,
+    backdropBlurState: BackdropBlurState,
     onSelectTab: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -921,14 +929,25 @@ private fun FloatingPillBottomNav(
     ) {
         Surface(
             shape = CircleShape,
-            color = if (blurEnabled) {
-                extras.surfaceElevated.copy(alpha = 0.82f)
-            } else {
-                extras.surfaceElevated
-            },
+            color = if (blurEnabled) Color.Transparent else extras.surfaceElevated,
             border = BorderStroke(1.dp, extras.outlineSubtle.copy(alpha = if (blurEnabled) 0.9f else 1f)),
             shadowElevation = if (blurEnabled) 8.dp else 6.dp,
-            modifier = Modifier.widthIn(max = 520.dp),
+            modifier = Modifier
+                .widthIn(max = 520.dp)
+                .then(
+                    if (blurEnabled) {
+                        Modifier.backdropBlurEffect(
+                            state = backdropBlurState,
+                            tint = extras.surfaceElevated.copy(
+                                alpha = if (backdropBlurState.isSupported) 0.58f else 0.84f,
+                            ),
+                            blurRadius = 22.dp,
+                            shape = CircleShape,
+                        )
+                    } else {
+                        Modifier
+                    },
+                ),
         ) {
             Row(
                 modifier = Modifier

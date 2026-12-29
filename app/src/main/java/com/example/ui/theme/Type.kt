@@ -1,26 +1,48 @@
 package com.example.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.models.FontMode
 
+@OptIn(ExperimentalTextApi::class)
+private fun notoSerifFont(weight: FontWeight): Font = Font(
+    resId = R.font.noto_serif,
+    weight = weight,
+    variationSettings = FontVariation.Settings(
+        FontVariation.weight(weight.weight),
+    ),
+)
+
+@OptIn(ExperimentalTextApi::class)
+private fun googleSansFlexFont(weight: FontWeight): Font = Font(
+    resId = R.font.google_sans_flex,
+    weight = weight,
+    variationSettings = FontVariation.Settings(
+        FontVariation.weight(weight.weight),
+    ),
+)
+
 val NotoSerif = FontFamily(
-    Font(R.font.noto_serif, FontWeight.Normal),
-    Font(R.font.noto_serif, FontWeight.Medium),
-    Font(R.font.noto_serif, FontWeight.SemiBold),
+    notoSerifFont(FontWeight.Normal),
+    notoSerifFont(FontWeight.Medium),
+    notoSerifFont(FontWeight.SemiBold),
+    notoSerifFont(FontWeight.Bold),
 )
 
 val GoogleSansFlex = FontFamily(
-    Font(R.font.google_sans_flex, FontWeight.Normal),
-    Font(R.font.google_sans_flex, FontWeight.Medium),
-    Font(R.font.google_sans_flex, FontWeight.SemiBold),
-    Font(R.font.google_sans_flex, FontWeight.Bold),
+    googleSansFlexFont(FontWeight.Normal),
+    googleSansFlexFont(FontWeight.Medium),
+    googleSansFlexFont(FontWeight.SemiBold),
+    googleSansFlexFont(FontWeight.Bold),
+    googleSansFlexFont(FontWeight.ExtraBold),
 )
 
 private val EditorialTypography = buildTypography(
