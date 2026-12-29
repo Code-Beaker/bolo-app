@@ -453,7 +453,7 @@ fun SettingsScreen(
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
-                                    text = "Gaussian blur behind the top bar, floating navbar, and recording pill (Android 12+).",
+                                    text = "Gaussian blur behind the top bar and floating navbar (Android 12+).",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = extras.textTertiary,
                                 )

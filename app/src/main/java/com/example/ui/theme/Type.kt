@@ -27,6 +27,7 @@ private fun googleSansFlexFont(weight: FontWeight): Font = Font(
     weight = weight,
     variationSettings = FontVariation.Settings(
         FontVariation.weight(weight.weight),
+        FontVariation.Setting("ROND", 100f),
     ),
 )
 

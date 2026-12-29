@@ -10,7 +10,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
-import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.IBinder
@@ -101,11 +100,7 @@ class FloatingOverlayService : Service() {
         serviceScope.launch {
             appContainer.preferencesRepository.preferencesFlow.collect { prefs ->
                 val dockChanged = prefs.dockSide != prefsFlow.value.dockSide
-                val blurChanged = prefs.blurEffectsEnabled != prefsFlow.value.blurEffectsEnabled
                 prefsFlow.value = prefs
-                if (blurChanged) {
-                    applyWindowBlur(prefs.blurEffectsEnabled)
-                }
                 if (dockChanged && overlayView != null) {
                     snapToSide(prefs.dockSide)
                 }
@@ -233,10 +228,6 @@ class FloatingOverlayService : Service() {
             gravity = Gravity.TOP or Gravity.START
             x = initialX
             y = initialY
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && prefsFlow.value.blurEffectsEnabled) {
-                flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-                blurBehindRadius = dpToPx(22)
-            }
         }
         layoutParams = params
 
@@ -283,13 +274,6 @@ class FloatingOverlayService : Service() {
         }
 
         val view = ComposeView(this).apply {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && prefsFlow.value.blurEffectsEnabled) {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dpToPx(999).toFloat()
-                    setColor(android.graphics.Color.TRANSPARENT)
-                }
-            }
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setViewTreeLifecycleOwner(owner)
             setViewTreeViewModelStoreOwner(owner)
@@ -844,32 +828,6 @@ class FloatingOverlayService : Service() {
             metrics.setTo(resources.displayMetrics)
         }
         return metrics.widthPixels to metrics.heightPixels
-    }
-
-    private fun applyWindowBlur(enabled: Boolean) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        val params = layoutParams ?: return
-        val view = overlayView ?: return
-        val crossWindowSupported = windowManager?.isCrossWindowBlurEnabled == true
-        val active = enabled && crossWindowSupported
-        if (active) {
-            params.flags = params.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-            params.blurBehindRadius = dpToPx(22)
-            view.background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dpToPx(999).toFloat()
-                setColor(android.graphics.Color.TRANSPARENT)
-            }
-        } else {
-            params.flags = params.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
-            params.blurBehindRadius = 0
-            view.background = null
-        }
-        try {
-            windowManager?.updateViewLayout(view, params)
-        } catch (_: Exception) {
-            // View may have detached
-        }
     }
 
     private fun dpToPx(dp: Int): Int = (dp * resources.displayMetrics.density).roundToInt()
