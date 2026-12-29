@@ -744,12 +744,12 @@ class FloatingOverlayService : Service() {
         }
     }
 
-    private fun animateOverlayYTo(targetY: Int) {
+    private fun animateOverlayYTo(targetY: Int, durationMs: Long = 160L) {
         val params = layoutParams ?: return
         if (targetY == params.y) return
         positionAnimatorY?.cancel()
         positionAnimatorY = ValueAnimator.ofInt(params.y, targetY).apply {
-            duration = 160L
+            duration = durationMs
             interpolator = DecelerateInterpolator()
             addUpdateListener { anim ->
                 val currentView = overlayView ?: return@addUpdateListener
@@ -783,13 +783,39 @@ class FloatingOverlayService : Service() {
         val targetY = params.y.coerceIn(minY, maxY)
 
         if (targetX != params.x || targetY != params.y) {
-            params.x = targetX
-            params.y = targetY
-            try {
-                windowManager?.updateViewLayout(view, params)
-            } catch (_: Exception) {
-                // Ignore if view detached
+            if (centerIfWide && view.width > dpToPx(120)) {
+                animateOverlayXTo(targetX, durationMs = 220L)
+                animateOverlayYTo(targetY, durationMs = 220L)
+            } else {
+                params.x = targetX
+                params.y = targetY
+                try {
+                    windowManager?.updateViewLayout(view, params)
+                } catch (_: Exception) {
+                    // Ignore if view detached
+                }
             }
+        }
+    }
+
+    private fun animateOverlayXTo(targetX: Int, durationMs: Long = 160L) {
+        val params = layoutParams ?: return
+        if (targetX == params.x) return
+        positionAnimatorX?.cancel()
+        positionAnimatorX = ValueAnimator.ofInt(params.x, targetX).apply {
+            duration = durationMs
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { anim ->
+                val currentView = overlayView ?: return@addUpdateListener
+                val currentParams = layoutParams ?: return@addUpdateListener
+                currentParams.x = anim.animatedValue as Int
+                try {
+                    windowManager?.updateViewLayout(currentView, currentParams)
+                } catch (_: Exception) {
+                    anim.cancel()
+                }
+            }
+            start()
         }
     }
 

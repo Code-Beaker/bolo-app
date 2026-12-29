@@ -2,8 +2,11 @@ package com.example.overlay
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -97,8 +100,20 @@ fun FloatingOverlayContent(
 
     AnimatedContent(
         targetState = phase,
+        modifier = Modifier.animateContentSize(
+            animationSpec = spring(dampingRatio = 0.80f, stiffness = 400f),
+        ),
         transitionSpec = {
-            (fadeIn() + scaleIn(initialScale = 0.86f)) togetherWith (fadeOut() + scaleOut(targetScale = 0.86f))
+            (fadeIn(tween(180, easing = FastOutSlowInEasing)) +
+                scaleIn(
+                    animationSpec = tween(220, easing = FastOutSlowInEasing),
+                    initialScale = 0.82f,
+                )) togetherWith
+                (fadeOut(tween(120, easing = FastOutSlowInEasing)) +
+                    scaleOut(
+                        animationSpec = tween(150, easing = FastOutSlowInEasing),
+                        targetScale = 0.86f,
+                    ))
         },
         label = "overlay_phase_transition",
     ) { currentPhase ->
