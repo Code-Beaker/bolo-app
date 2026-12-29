@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -193,7 +194,7 @@ fun OverlayConfigScreen(
                                     .weight(1f)
                                     .heightIn(min = 48.dp)
                                     .testTag("config_start_service"),
-                                shape = RoundedCornerShape(8.dp),
+                                shape = CircleShape,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = MaterialTheme.colorScheme.primary,
                                     contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -210,7 +211,7 @@ fun OverlayConfigScreen(
                                     .weight(1f)
                                     .heightIn(min = 48.dp)
                                     .testTag("config_stop_service"),
-                                shape = RoundedCornerShape(8.dp),
+                                shape = CircleShape,
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     contentColor = MaterialTheme.colorScheme.onSurface,
@@ -448,7 +449,7 @@ private fun SegmentedOption(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = CircleShape
     Surface(
         modifier = modifier
             .heightIn(min = 48.dp)
@@ -456,7 +457,7 @@ private fun SegmentedOption(
             .clickable(onClick = onClick),
         shape = shape,
         color = if (selected) {
-            MaterialTheme.colorScheme.onBackground
+            MaterialTheme.colorScheme.primary
         } else {
             MaterialTheme.colorScheme.surface
         },
@@ -470,7 +471,7 @@ private fun SegmentedOption(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
                 color = if (selected) {
-                    MaterialTheme.colorScheme.background
+                    MaterialTheme.colorScheme.onPrimary
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 },

@@ -133,7 +133,7 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Box(modifier = Modifier.weight(1f)) {
-                                val shape = RoundedCornerShape(8.dp)
+                                val shape = CircleShape
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -210,7 +210,7 @@ fun SettingsScreen(
                             OutlinedButton(
                                 onClick = { onSelectBackend(pendingBackend) },
                                 enabled = !isSameAsActive || !pendingDownloaded,
-                                shape = RoundedCornerShape(8.dp),
+                                shape = CircleShape,
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                                 colors = ButtonDefaults.outlinedButtonColors(
@@ -268,7 +268,7 @@ fun SettingsScreen(
                         ) {
                             ThemeMode.entries.forEach { mode ->
                                 val selected = prefs.themeMode == mode
-                                val shape = RoundedCornerShape(8.dp)
+                                val shape = CircleShape
                                 Surface(
                                     shape = shape,
                                     color = if (selected) {
@@ -325,7 +325,7 @@ fun SettingsScreen(
                         ) {
                             FontMode.entries.forEach { fontMode ->
                                 val selected = prefs.fontMode == fontMode
-                                val shape = RoundedCornerShape(8.dp)
+                                val shape = CircleShape
                                 Surface(
                                     shape = shape,
                                     color = if (selected) {
@@ -568,7 +568,7 @@ fun SettingsScreen(
                             OutlinedButton(
                                 onClick = onCheckForUpdates,
                                 enabled = updateState !is UpdateCheckResult.Checking,
-                                shape = RoundedCornerShape(8.dp),
+                                shape = CircleShape,
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                 modifier = Modifier
                                     .heightIn(min = 44.dp)
@@ -584,7 +584,7 @@ fun SettingsScreen(
                             if (updateState is UpdateCheckResult.UpdateAvailable) {
                                 androidx.compose.material3.Button(
                                     onClick = { onOpenUpdateUrl(updateState.release.openUrl) },
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = CircleShape,
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = MaterialTheme.colorScheme.primary,
                                         contentColor = MaterialTheme.colorScheme.onPrimary,

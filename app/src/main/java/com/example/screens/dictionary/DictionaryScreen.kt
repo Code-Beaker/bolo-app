@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -194,7 +195,7 @@ fun DictionaryScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(
                                 onClick = onAddClick,
-                                shape = RoundedCornerShape(8.dp),
+                                shape = CircleShape,
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                                 colors = ButtonDefaults.outlinedButtonColors(
@@ -210,7 +211,7 @@ fun DictionaryScreen(
                             OutlinedButton(
                                 onClick = onRemoveSelected,
                                 enabled = uiState.selectedReplacementId != null,
-                                shape = RoundedCornerShape(8.dp),
+                                shape = CircleShape,
                                 border = BorderStroke(
                                     1.dp,
                                     if (uiState.selectedReplacementId != null) {
@@ -389,7 +390,7 @@ fun DictionaryScreen(
                 Button(
                     onClick = onSaveContextChanges,
                     enabled = uiState.hasUnsavedChanges,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -469,7 +470,7 @@ fun DictionaryScreen(
                 Button(
                     onClick = { onSaveReplacement(heard, replaceWith) },
                     enabled = replaceWith.isNotBlank(),
-                    shape = RoundedCornerShape(8.dp),
+                    shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
