@@ -153,7 +153,8 @@ object UpdateChecker {
         )
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification_bolo)
+            .setColor(0xFF1701AE.toInt())
             .setContentTitle("Bolo! ${release.versionTag} is available")
             .setContentText("Tap to download the latest update from GitHub.")
             .setAutoCancel(true)

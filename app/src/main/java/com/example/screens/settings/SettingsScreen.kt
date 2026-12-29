@@ -523,7 +523,7 @@ fun SettingsScreen(
                         )
                         EnvironmentRow(
                             label = "Local DB",
-                            value = "Room v2 (superwhisper.db)",
+                            value = "Room v2 (on-device)",
                         )
                         EnvironmentRow(
                             label = "Version",

@@ -27,7 +27,7 @@ enum class PasteResult {
 
 /**
  * Minimal, opt-in AccessibilityService used solely when the user requests automatic pasting
- * of SuperWhisper transcriptions into the currently focused editable input field.
+ * of Bolo! transcriptions into the currently focused editable input field.
  *
  * Privacy guarantees:
  * - Does not log, store, or transmit screen contents or keystrokes.

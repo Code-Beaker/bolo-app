@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "SuperWhisper"
+rootProject.name = "Bolo"
 
 include(":app")

@@ -187,7 +187,8 @@ class FloatingOverlayService : Service() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification_bolo)
+            .setColor(0xFF1701AE.toInt())
             .setContentTitle(getString(R.string.notification_title))
             .setContentText(getString(R.string.notification_text))
             .setOngoing(true)
@@ -845,7 +846,7 @@ class FloatingOverlayService : Service() {
     }
 
     companion object {
-        private const val CHANNEL_ID = "superwhisper_overlay_channel"
+        private const val CHANNEL_ID = "bolo_overlay_channel"
         private const val NOTIFICATION_ID = 4201
         const val ACTION_START_SERVICE = "com.example.action.START_OVERLAY"
         const val ACTION_STOP_SERVICE = "com.example.action.STOP_OVERLAY"
