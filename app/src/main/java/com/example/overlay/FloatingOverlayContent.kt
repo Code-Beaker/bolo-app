@@ -1,19 +1,14 @@
 package com.example.overlay
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -98,93 +93,73 @@ fun FloatingOverlayContent(
         )
     }
 
-    AnimatedContent(
-        targetState = phase,
-        modifier = Modifier.animateContentSize(
-            animationSpec = spring(dampingRatio = 0.80f, stiffness = 400f),
-        ),
-        transitionSpec = {
-            (fadeIn(tween(180, easing = FastOutSlowInEasing)) +
-                scaleIn(
-                    animationSpec = tween(220, easing = FastOutSlowInEasing),
-                    initialScale = 0.82f,
-                )) togetherWith
-                (fadeOut(tween(120, easing = FastOutSlowInEasing)) +
-                    scaleOut(
-                        animationSpec = tween(150, easing = FastOutSlowInEasing),
-                        targetScale = 0.86f,
-                    ))
-        },
-        label = "overlay_phase_transition",
-    ) { currentPhase ->
-        when (currentPhase) {
-            OverlayPhase.COLLAPSED -> {
-                CollapsedOverlay(
-                    style = preferences.overlayStyle,
+    when (phase) {
+        OverlayPhase.COLLAPSED -> {
+            CollapsedOverlay(
+                style = preferences.overlayStyle,
+                scale = scale,
+                modifier = dragModifier,
+                onTap = onStartRecording,
+            )
+        }
+
+        OverlayPhase.RECORDING,
+        OverlayPhase.PAUSED,
+        -> {
+            if (preferences.minimalRecordingPill) {
+                MinimalRecordingButton(
                     scale = scale,
                     modifier = dragModifier,
-                    onTap = onStartRecording,
+                    onStop = onStopRecording,
+                )
+            } else {
+                ActiveRecordingPill(
+                    isPaused = phase == OverlayPhase.PAUSED,
+                    elapsedSeconds = elapsedSeconds,
+                    scale = scale,
+                    modifier = dragModifier,
+                    onPauseResume = onPauseResume,
+                    onStop = onStopRecording,
+                    onClose = onCollapse,
                 )
             }
+        }
 
-            OverlayPhase.RECORDING,
-            OverlayPhase.PAUSED,
-            -> {
-                if (preferences.minimalRecordingPill) {
-                    MinimalRecordingButton(
-                        scale = scale,
-                        modifier = dragModifier,
-                        onStop = onStopRecording,
-                    )
-                } else {
-                    ActiveRecordingPill(
-                        isPaused = currentPhase == OverlayPhase.PAUSED,
-                        elapsedSeconds = elapsedSeconds,
-                        scale = scale,
-                        modifier = dragModifier,
-                        onPauseResume = onPauseResume,
-                        onStop = onStopRecording,
-                        onClose = onCollapse,
-                    )
-                }
-            }
-
-            OverlayPhase.PROCESSING -> {
-                val extras = LocalSuperWhisperExtras.current
-                Surface(
-                    modifier = dragModifier,
-                    shape = RoundedCornerShape(999.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    shadowElevation = 0.dp,
+        OverlayPhase.PROCESSING -> {
+            val extras = LocalSuperWhisperExtras.current
+            Surface(
+                modifier = dragModifier,
+                shape = RoundedCornerShape(999.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                shadowElevation = 0.dp,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(13.dp),
-                            strokeWidth = 2.dp,
-                            color = extras.accentTerracotta,
-                        )
-                        Text(
-                            text = "Transcribing…",
-                            color = MaterialTheme.colorScheme.onSurface,
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    }
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(13.dp),
+                        strokeWidth = 2.dp,
+                        color = extras.accentTerracotta,
+                    )
+                    Text(
+                        text = "Transcribing…",
+                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
                 }
             }
+        }
 
-            OverlayPhase.PREVIEW -> {
-                CollapsedOverlay(
-                    style = preferences.overlayStyle,
-                    scale = scale,
-                    modifier = dragModifier,
-                    onTap = onStartRecording,
-                )
-            }
+        OverlayPhase.PREVIEW -> {
+            CollapsedOverlay(
+                style = preferences.overlayStyle,
+                scale = scale,
+                modifier = dragModifier,
+                onTap = onStartRecording,
+            )
         }
     }
 }
