@@ -5,6 +5,12 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -390,6 +396,18 @@ fun SuperWhisperRoot(
             NavHost(
                 navController = navController,
                 startDestination = Routes.DICTATE,
+                enterTransition = {
+                    fadeIn(tween(200)) + slideInVertically(tween(220)) { it / 28 }
+                },
+                exitTransition = {
+                    fadeOut(tween(140))
+                },
+                popEnterTransition = {
+                    fadeIn(tween(200)) + slideInVertically(tween(220)) { -it / 28 }
+                },
+                popExitTransition = {
+                    fadeOut(tween(140))
+                },
                 modifier = Modifier.padding(innerPadding),
             ) {
                 composable(Routes.DICTATE) {
@@ -796,6 +814,25 @@ private fun EditorialTopHeaderAndTabs(
             ) {
                 editorialTabs.forEach { tab ->
                     val selected = currentRoute == tab.route
+                    val indicatorWidth by animateDpAsState(
+                        targetValue = if (selected) 56.dp else 0.dp,
+                        animationSpec = tween(220),
+                        label = "tab_indicator_width",
+                    )
+                    val indicatorColor by animateColorAsState(
+                        targetValue = if (selected) extras.accentTerracotta else Color.Transparent,
+                        animationSpec = tween(180),
+                        label = "tab_indicator_color",
+                    )
+                    val labelColor by animateColorAsState(
+                        targetValue = if (selected) {
+                            MaterialTheme.colorScheme.onBackground
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        animationSpec = tween(180),
+                        label = "tab_label_color",
+                    )
                     Column(
                         modifier = Modifier
                             .heightIn(min = 48.dp)
@@ -810,20 +847,14 @@ private fun EditorialTopHeaderAndTabs(
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                             ),
-                            color = if (selected) {
-                                MaterialTheme.colorScheme.onBackground
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
+                            color = labelColor,
                         )
                         Spacer(Modifier.height(8.dp))
                         Box(
                             modifier = Modifier
-                                .width(64.dp)
+                                .width(indicatorWidth)
                                 .height(2.dp)
-                                .background(
-                                    if (selected) extras.accentTerracotta else Color.Transparent,
-                                ),
+                                .background(indicatorColor),
                         )
                     }
                 }

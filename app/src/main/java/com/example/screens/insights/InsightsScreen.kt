@@ -1,5 +1,9 @@
 package com.example.screens.insights
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +24,9 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -195,6 +202,14 @@ fun InsightsScreen(
                         } else {
                             val maxWords = (stats.dailyPoints.maxOfOrNull { it.words } ?: 0).coerceAtLeast(1)
                             val trackColor = extras.surfaceHigh
+                            val barReveal = remember(stats.dailyPoints) { Animatable(0f) }
+                            LaunchedEffect(stats.dailyPoints) {
+                                barReveal.snapTo(0f)
+                                barReveal.animateTo(
+                                    targetValue = 1f,
+                                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+                                )
+                            }
                             Canvas(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -214,9 +229,10 @@ fun InsightsScreen(
                                         size = Size(barW, maxH),
                                         cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
                                     )
-                                    // Value bar
+                                    // Animated value bar
                                     if (pt.words > 0) {
-                                        val h = (pt.words.toFloat() / maxWords * maxH).coerceAtLeast(8.dp.toPx())
+                                        val targetH = (pt.words.toFloat() / maxWords * maxH).coerceAtLeast(8.dp.toPx())
+                                        val h = targetH * barReveal.value
                                         drawRoundRect(
                                             color = accent,
                                             topLeft = Offset(x, maxH - h),
@@ -333,6 +349,11 @@ private fun SourceRow(
     fraction: Float,
 ) {
     val extras = LocalSuperWhisperExtras.current
+    val animatedFraction by animateFloatAsState(
+        targetValue = fraction.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 380, easing = FastOutSlowInEasing),
+        label = "source_bar_progress",
+    )
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -350,7 +371,7 @@ private fun SourceRow(
             )
         }
         LinearProgressIndicator(
-            progress = { fraction.coerceIn(0f, 1f) },
+            progress = { animatedFraction },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(6.dp)
