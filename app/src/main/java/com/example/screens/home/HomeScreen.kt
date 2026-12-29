@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -33,7 +34,9 @@ import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -82,6 +85,7 @@ fun HomeScreen(
     onOpenOverlayConfig: () -> Unit,
     onCopyText: (String) -> Unit,
     onDeleteHistory: (TranscriptionEntity) -> Unit,
+    onClearAllHistory: () -> Unit,
     onHistoryQueryChange: (String) -> Unit,
     onSelectHistoryEntry: (TranscriptionEntity?) -> Unit,
     onTestPadChange: (String) -> Unit,
@@ -100,6 +104,7 @@ fun HomeScreen(
 
     var showTestPad by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
+    var showClearAllDialog by remember { mutableStateOf(false) }
 
     Box(
         modifier = modifier
@@ -360,19 +365,32 @@ fun HomeScreen(
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     if (uiState.totalHistoryCount > 0) {
-                        IconButton(
-                            onClick = {
-                                showSearch = !showSearch
-                                if (!showSearch) onHistoryQueryChange("")
-                            },
-                            modifier = Modifier.testTag("history_search_toggle"),
-                        ) {
-                            Icon(
-                                imageVector = if (showSearch) Icons.Rounded.Close else Icons.Rounded.Search,
-                                contentDescription = "Search history",
-                                tint = extras.textTertiary,
-                                modifier = Modifier.size(18.dp),
-                            )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = {
+                                    showSearch = !showSearch
+                                    if (!showSearch) onHistoryQueryChange("")
+                                },
+                                modifier = Modifier.testTag("history_search_toggle"),
+                            ) {
+                                Icon(
+                                    imageVector = if (showSearch) Icons.Rounded.Close else Icons.Rounded.Search,
+                                    contentDescription = "Search history",
+                                    tint = extras.textTertiary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                            IconButton(
+                                onClick = { showClearAllDialog = true },
+                                modifier = Modifier.testTag("history_clear_all_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DeleteSweep,
+                                    contentDescription = "Delete all history",
+                                    tint = extras.textTertiary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -476,6 +494,55 @@ fun HomeScreen(
                         else -> Alignment.BottomEnd
                     },
                 ),
+        )
+    }
+
+    if (showClearAllDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearAllDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = {
+                Text(
+                    text = "Delete all history?",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            },
+            text = {
+                Text(
+                    text = "This will permanently remove all ${uiState.totalHistoryCount} saved transcription${if (uiState.totalHistoryCount == 1) "" else "s"} from this device.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showClearAllDialog = false
+                        showSearch = false
+                        onHistoryQueryChange("")
+                        onClearAllHistory()
+                    },
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = extras.statusStop,
+                        contentColor = androidx.compose.ui.graphics.Color.White,
+                    ),
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .testTag("history_confirm_clear_all"),
+                ) {
+                    Text("Delete all")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showClearAllDialog = false },
+                    modifier = Modifier.heightIn(min = 44.dp),
+                ) {
+                    Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
         )
     }
 

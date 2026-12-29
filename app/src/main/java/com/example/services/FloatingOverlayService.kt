@@ -550,8 +550,9 @@ class FloatingOverlayService : Service() {
                 } else {
                     ClipboardHelper.copyText(this@FloatingOverlayService, generated.text, showToast = false)
                 }
-                if (prefsFlow.value.autoSaveHistory) {
-                    launch(Dispatchers.IO) {
+                val shouldSave = appContainer.preferencesRepository.preferencesFlow.first().autoSaveHistory
+                if (shouldSave) {
+                    appContainer.appScope.launch(Dispatchers.IO) {
                         appContainer.transcriptionRepository.saveDraft(generated)
                     }
                 }

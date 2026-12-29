@@ -31,6 +31,10 @@ class TranscriptionRepository(private val dao: TranscriptionDao) {
         dao.deleteById(id)
     }
 
+    suspend fun deleteAll() {
+        dao.deleteAll()
+    }
+
     suspend fun seedIfEmpty() {
         if (dao.count() > 0) return
         val now = System.currentTimeMillis()

@@ -79,6 +79,8 @@ fun SettingsScreen(
     onAutoSaveChanged: (Boolean) -> Unit,
     onCheckForUpdates: () -> Unit,
     onOpenUpdateUrl: (String) -> Unit,
+    historyCount: Int = 0,
+    onClearAllHistory: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val extras = LocalSuperWhisperExtras.current
@@ -90,6 +92,7 @@ fun SettingsScreen(
     var modelMenuExpanded by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showMicModeDialog by remember { mutableStateOf(false) }
+    var showClearHistoryDialog by remember { mutableStateOf(false) }
 
     Box(
         modifier = modifier
@@ -533,7 +536,52 @@ fun SettingsScreen(
                 }
             }
 
-            // Card 5: Updates (GitHub Releases)
+            // Card 5: Local data & history management
+            item {
+                EditorialCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = "History & data",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = if (historyCount == 0) {
+                                "No saved transcriptions on this device yet."
+                            } else {
+                                "$historyCount saved transcription${if (historyCount == 1) "" else "s"} stored locally on this device."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = extras.textTertiary,
+                        )
+                        OutlinedButton(
+                            onClick = { showClearHistoryDialog = true },
+                            enabled = historyCount > 0,
+                            shape = CircleShape,
+                            border = BorderStroke(
+                                1.dp,
+                                if (historyCount > 0) extras.statusStop.copy(alpha = 0.6f) else extras.outlineSubtle,
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 44.dp)
+                                .testTag("settings_clear_history_button"),
+                        ) {
+                            Text(
+                                text = "Delete all history",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (historyCount > 0) extras.statusStop else extras.textTertiary,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Card 6: Updates (GitHub Releases)
             item {
                 val updateState = uiState.updateCheckResult
                 EditorialCard(modifier = Modifier.fillMaxWidth()) {
@@ -606,6 +654,53 @@ fun SettingsScreen(
 
             item { Spacer(Modifier.height(12.dp)) }
         }
+    }
+
+    if (showClearHistoryDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearHistoryDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = {
+                Text(
+                    text = "Delete all history?",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            },
+            text = {
+                Text(
+                    text = "This will permanently remove all $historyCount saved transcription${if (historyCount == 1) "" else "s"} from this device.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.Button(
+                    onClick = {
+                        showClearHistoryDialog = false
+                        onClearAllHistory()
+                    },
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = extras.statusStop,
+                        contentColor = Color.White,
+                    ),
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .testTag("settings_confirm_clear_history"),
+                ) {
+                    Text("Delete all")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showClearHistoryDialog = false },
+                    modifier = Modifier.heightIn(min = 44.dp),
+                ) {
+                    Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+        )
     }
 
     if (showLanguageDialog) {

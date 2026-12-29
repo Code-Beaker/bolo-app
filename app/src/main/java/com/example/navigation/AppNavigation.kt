@@ -483,6 +483,12 @@ fun SuperWhisperRoot(
                                         }
                                     }
                                 },
+                                onClearAllHistory = {
+                                    homeViewModel.clearAllHistory()
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar("All transcription history deleted")
+                                    }
+                                },
                                 onHistoryQueryChange = { homeViewModel.updateHistoryQuery(it) },
                                 onSelectHistoryEntry = { homeViewModel.selectHistoryEntry(it) },
                                 onTestPadChange = { homeViewModel.updateTestPad(it) },
@@ -575,6 +581,13 @@ fun SuperWhisperRoot(
                                 onAutoSaveChanged = { settingsViewModel.setAutoSaveHistory(it) },
                                 onCheckForUpdates = { settingsViewModel.checkForUpdates(notifyIfAvailable = false) },
                                 onOpenUpdateUrl = { url -> UpdateChecker.openReleaseInBrowser(context, url) },
+                                historyCount = homeState.totalHistoryCount,
+                                onClearAllHistory = {
+                                    homeViewModel.clearAllHistory()
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar("All transcription history deleted")
+                                    }
+                                },
                             )
                         }
                     }
