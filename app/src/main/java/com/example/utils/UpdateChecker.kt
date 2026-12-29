@@ -68,9 +68,11 @@ object UpdateChecker {
                 val body = conn.inputStream.bufferedReader().use { it.readText() }
                 val json = JSONObject(body)
                 val tag = json.optString("tag_name", "").trim()
+                val name = json.optString("name", "").trim()
+                val resolvedVersion = resolveVersionLabel(tag, name)
                 val htmlUrl = json.optString("html_url", "").trim()
                 val notes = json.optString("body", "").trim()
-                if (tag.isEmpty() || htmlUrl.isEmpty()) {
+                if (resolvedVersion.isEmpty() || htmlUrl.isEmpty()) {
                     return@withContext UpdateCheckResult.UpToDate(currentVersion)
                 }
 
@@ -88,12 +90,12 @@ object UpdateChecker {
                 }
 
                 val release = ReleaseInfo(
-                    versionTag = tag,
+                    versionTag = resolvedVersion,
                     releaseUrl = htmlUrl,
                     apkDownloadUrl = apkUrl,
                     notes = notes,
                 )
-                if (isNewerVersion(tag, currentVersion)) {
+                if (isNewerVersion(resolvedVersion, currentVersion)) {
                     if (notifyIfAvailable) {
                         showUpdateNotification(context, release)
                     }
@@ -106,6 +108,14 @@ object UpdateChecker {
             }
         } catch (e: Exception) {
             UpdateCheckResult.Error(e.message ?: "Could not check for updates.")
+        }
+    }
+
+    internal fun resolveVersionLabel(tagName: String, releaseName: String): String {
+        return when {
+            parseVersionParts(tagName).isNotEmpty() -> tagName.trim()
+            parseVersionParts(releaseName).isNotEmpty() -> releaseName.trim()
+            else -> tagName.trim().ifEmpty { releaseName.trim() }
         }
     }
 

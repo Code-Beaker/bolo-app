@@ -85,20 +85,17 @@ jobs:
             -o app/src/main/jniLibs/arm64-v8a/libtinyasr_jni.so
           rm -rf /tmp/tinyasr
 
-      - name: Generate CI debug keystore
+      - name: Restore persistent debug keystore from GitHub Secret
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
-          if [ ! -f debug.keystore ]; then
-            keytool -genkeypair \
-              -v \
-              -keystore debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
+          if [ -z "$DEBUG_KEYSTORE_BASE64" ]; then
+            echo "::error::DEBUG_KEYSTORE_BASE64 secret is missing. Add it under Settings -> Secrets and variables -> Actions so APKs remain update-compatible."
+            exit 1
           fi
+          printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > debug.keystore
+          keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey > /dev/null
+          echo "Verified and restored persistent debug.keystore from DEBUG_KEYSTORE_BASE64 secret."
 
       - name: Make gradlew executable
         run: chmod +x gradlew
@@ -109,6 +106,6 @@ jobs:
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: superwhisper-debug-apk
+          name: bolo-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14

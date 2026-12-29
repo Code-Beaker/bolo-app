@@ -20,6 +20,18 @@ class UpdateCheckerAndInsightsTest {
     }
 
     @Test
+    fun `resolveVersionLabel falls back to release name when tag is non-numeric`() {
+        assertEquals("v1.2.3", UpdateChecker.resolveVersionLabel("Stable", "v1.2.3"))
+        assertEquals("v1.4.0", UpdateChecker.resolveVersionLabel("v1.4.0", "Release 1.4"))
+        assertTrue(
+            UpdateChecker.isNewerVersion(
+                UpdateChecker.resolveVersionLabel("Stable", "v1.2.3"),
+                "1.0",
+            ),
+        )
+    }
+
+    @Test
     fun `InsightsStats compute handles empty list`() {
         val stats = InsightsStats.compute(emptyList())
         assertEquals(0, stats.totalDictations)
