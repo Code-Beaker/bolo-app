@@ -5,10 +5,20 @@ on:
     branches:
       - main
       - "feat/**"
+    tags:
+      - "v*"
   pull_request:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional version tag to publish as a GitHub Release (e.g. v1.2.5)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
 
 jobs:
   build-debug-apk:
@@ -97,10 +107,33 @@ jobs:
           keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey > /dev/null
           echo "Verified and restored persistent debug.keystore from DEBUG_KEYSTORE_BASE64 secret."
 
+      - name: Resolve version metadata
+        id: version
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          elif [ -n "${{ inputs.release_tag }}" ]; then
+            TAG="${{ inputs.release_tag }}"
+          else
+            TAG=""
+          fi
+          if [ -n "$TAG" ]; then
+            VER="${TAG#v}"
+            echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+            echo "name=$VER" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=" >> "$GITHUB_OUTPUT"
+            echo "name=1.0" >> "$GITHUB_OUTPUT"
+          fi
+          echo "code=${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
       - name: Make gradlew executable
         run: chmod +x gradlew
 
       - name: Run unit tests & build debug APK
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
         run: ./gradlew testDebugUnitTest assembleDebug --no-daemon
 
       - name: Upload debug APK artifact
@@ -109,3 +142,13 @@ jobs:
           name: bolo-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
+
+      - name: Publish GitHub Release on version tag
+        if: steps.version.outputs.tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: ${{ steps.version.outputs.tag }}
+          generate_release_notes: true
+          make_latest: "true"
+          files: app/build/outputs/apk/debug/app-debug.apk
