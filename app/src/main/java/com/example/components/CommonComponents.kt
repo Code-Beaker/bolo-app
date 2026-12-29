@@ -37,19 +37,20 @@ import com.example.utils.TimeFormatter
 @Composable
 fun EditorialCard(
     modifier: Modifier = Modifier,
-    borderColor: Color = MaterialTheme.colorScheme.outline,
-    backgroundColor: Color = MaterialTheme.colorScheme.surface,
+    borderColor: Color? = null,
+    backgroundColor: Color? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    val shape = RoundedCornerShape(10.dp)
+    val extras = LocalSuperWhisperExtras.current
+    val shape = RoundedCornerShape(18.dp)
     Surface(
         modifier = modifier
             .clip(shape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         shape = shape,
-        color = backgroundColor,
-        border = BorderStroke(1.dp, borderColor),
+        color = backgroundColor ?: extras.surfaceElevated,
+        border = BorderStroke(1.dp, borderColor ?: extras.outlineSubtle.copy(alpha = 0.7f)),
     ) {
         content()
     }
@@ -62,11 +63,13 @@ fun ReadyStatusIndicator(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
 ) {
+    val extras = LocalSuperWhisperExtras.current
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(999.dp))
+            .background(extras.surfaceElevated)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 6.dp, vertical = 6.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {

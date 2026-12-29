@@ -123,19 +123,19 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(64.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(18.dp))
                         .clickable(
                             enabled = !isProcessing && uiState.isModelReady,
                             onClick = onTapToSpeak,
                         )
                         .testTag("home_tap_to_speak_button"),
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surface,
+                    shape = RoundedCornerShape(18.dp),
+                    color = extras.surfaceElevated,
                     border = BorderStroke(
                         width = 1.dp,
                         color = when {
                             isRecording -> extras.accentTerracotta
-                            else -> MaterialTheme.colorScheme.outline
+                            else -> extras.outlineSubtle
                         },
                     ),
                 ) {
