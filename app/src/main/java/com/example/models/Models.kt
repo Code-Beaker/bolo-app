@@ -120,6 +120,7 @@ data class AppPreferences(
     val autoSaveHistory: Boolean = true,
     val autoPasteOnStop: Boolean = true,
     val minimalRecordingPill: Boolean = false,
+    val blurEffectsEnabled: Boolean = true,
     val launchAtStartupUiOnly: Boolean = false,
     val hasCompletedOnboarding: Boolean = false,
 )

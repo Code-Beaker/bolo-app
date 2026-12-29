@@ -198,6 +198,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         container.preferencesRepository.setMinimalRecordingPill(enabled)
     }
 
+    fun setBlurEffectsEnabled(enabled: Boolean) = viewModelScope.launch {
+        container.preferencesRepository.setBlurEffectsEnabled(enabled)
+    }
+
     fun setLaunchAtStartupUiOnly(enabled: Boolean) = viewModelScope.launch {
         container.preferencesRepository.setLaunchAtStartupUiOnly(enabled)
     }

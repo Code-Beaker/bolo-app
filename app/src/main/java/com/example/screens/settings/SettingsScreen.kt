@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.components.EditorialCard
@@ -71,6 +72,7 @@ fun SettingsScreen(
     onThemeSelected: (ThemeMode) -> Unit,
     onFontModeSelected: (FontMode) -> Unit,
     onAccentColorSelected: (AccentColorOption) -> Unit,
+    onBlurEffectsChanged: (Boolean) -> Unit = {},
     onLanguageSelected: (DictationLanguage) -> Unit,
     onMicModeSelected: (MicPermissionMode) -> Unit,
     onAutoPasteOnStopChanged: (Boolean) -> Unit,
@@ -81,6 +83,8 @@ fun SettingsScreen(
     onOpenUpdateUrl: (String) -> Unit,
     historyCount: Int = 0,
     onClearAllHistory: () -> Unit = {},
+    topContentPadding: Dp = 18.dp,
+    bottomContentPadding: Dp = 18.dp,
     modifier: Modifier = Modifier,
 ) {
     val extras = LocalSuperWhisperExtras.current
@@ -104,7 +108,12 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 600.dp),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = topContentPadding + 14.dp,
+                bottom = bottomContentPadding,
+            ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             // Card 1: Real offline speech model selector
@@ -230,7 +239,7 @@ fun SettingsScreen(
                                         pendingDownloaded -> "Switch"
                                         else -> "Download"
                                     },
-                                    style = MaterialTheme.typography.labelLarge,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                     maxLines = 1,
                                 )
                             }
@@ -296,7 +305,9 @@ fun SettingsScreen(
                                     ) {
                                         Text(
                                             text = mode.displayName,
-                                            style = MaterialTheme.typography.labelLarge,
+                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            ),
                                             color = if (selected) {
                                                 MaterialTheme.colorScheme.onPrimary
                                             } else {
@@ -353,7 +364,9 @@ fun SettingsScreen(
                                     ) {
                                         Text(
                                             text = fontMode.displayName,
-                                            style = MaterialTheme.typography.labelLarge,
+                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            ),
                                             color = if (selected) {
                                                 MaterialTheme.colorScheme.onPrimary
                                             } else {
@@ -417,6 +430,47 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = extras.textTertiary,
                         )
+
+                        Spacer(Modifier.height(4.dp))
+                        HorizontalDivider(color = extras.outlineSubtle)
+                        Spacer(Modifier.height(2.dp))
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onBlurEffectsChanged(!prefs.blurEffectsEnabled) }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = "Glass & blur effects",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = "Translucent frosted top bar with progressive fade and floating navbar.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = extras.textTertiary,
+                                )
+                            }
+                            Switch(
+                                checked = prefs.blurEffectsEnabled,
+                                onCheckedChange = onBlurEffectsChanged,
+                                modifier = Modifier.testTag("settings_blur_switch"),
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                    uncheckedThumbColor = extras.textTertiary,
+                                    uncheckedTrackColor = extras.surfaceElevated,
+                                    uncheckedBorderColor = MaterialTheme.colorScheme.outline,
+                                ),
+                            )
+                        }
                     }
                 }
             }
@@ -573,7 +627,7 @@ fun SettingsScreen(
                         ) {
                             Text(
                                 text = "Delete all history",
-                                style = MaterialTheme.typography.labelLarge,
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                 color = if (historyCount > 0) extras.statusStop else extras.textTertiary,
                             )
                         }
@@ -624,7 +678,7 @@ fun SettingsScreen(
                             ) {
                                 Text(
                                     text = if (updateState is UpdateCheckResult.Checking) "Checking…" else "Check for updates",
-                                    style = MaterialTheme.typography.labelLarge,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
@@ -643,7 +697,7 @@ fun SettingsScreen(
                                 ) {
                                     Text(
                                         text = "Download ${updateState.release.versionTag}",
-                                        style = MaterialTheme.typography.labelLarge,
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                     )
                                 }
                             }

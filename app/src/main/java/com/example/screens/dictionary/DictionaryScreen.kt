@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.DictionaryWordEntity
@@ -66,6 +67,8 @@ fun DictionaryScreen(
     onRemoveSelected: () -> Unit,
     onSaveReplacement: (heard: String, replaceWith: String) -> Unit,
     onDismissDialog: () -> Unit,
+    topContentPadding: Dp = 18.dp,
+    bottomContentPadding: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
     val extras = LocalSuperWhisperExtras.current
@@ -81,7 +84,12 @@ fun DictionaryScreen(
                 .weight(1f)
                 .fillMaxWidth()
                 .widthIn(max = 600.dp),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = topContentPadding + 14.dp,
+                bottom = 18.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             // Hotwords section
@@ -206,7 +214,7 @@ fun DictionaryScreen(
                                     .heightIn(min = 48.dp)
                                     .testTag("dictionary_add_button"),
                             ) {
-                                Text("Add", style = MaterialTheme.typography.labelLarge)
+                                Text("Add", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                             }
                             OutlinedButton(
                                 onClick = onRemoveSelected,
@@ -230,7 +238,7 @@ fun DictionaryScreen(
                                     .heightIn(min = 48.dp)
                                     .testTag("dictionary_remove_button"),
                             ) {
-                                Text("Remove", style = MaterialTheme.typography.labelLarge)
+                                Text("Remove", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                             }
                         }
                     }
@@ -356,12 +364,13 @@ fun DictionaryScreen(
             }
         }
 
-        // Sticky bottom save bar (matches Screenshot 1)
+        // Sticky bottom save bar seated cleanly above floating bottom nav
         HorizontalDivider(color = extras.outlineSubtle)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.background),
+                .background(MaterialTheme.colorScheme.background)
+                .padding(bottom = bottomContentPadding),
             contentAlignment = Alignment.Center,
         ) {
             Row(
@@ -401,7 +410,7 @@ fun DictionaryScreen(
                         .heightIn(min = 48.dp)
                         .testTag("dictionary_save_changes_button"),
                 ) {
-                    Text("Save changes", style = MaterialTheme.typography.labelLarge)
+                    Text("Save changes", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                 }
             }
         }

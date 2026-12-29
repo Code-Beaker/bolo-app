@@ -35,6 +35,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.components.EditorialCard
 import com.example.ui.theme.LocalSuperWhisperExtras
@@ -44,6 +45,8 @@ import com.example.utils.TimeFormatter
 @Composable
 fun InsightsScreen(
     stats: InsightsStats,
+    topContentPadding: Dp = 18.dp,
+    bottomContentPadding: Dp = 18.dp,
     modifier: Modifier = Modifier,
 ) {
     val extras = LocalSuperWhisperExtras.current
@@ -59,7 +62,12 @@ fun InsightsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 600.dp),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = topContentPadding + 14.dp,
+                bottom = bottomContentPadding,
+            ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             // Top summary grid
