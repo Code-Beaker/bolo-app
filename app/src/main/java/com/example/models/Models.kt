@@ -98,7 +98,7 @@ enum class OverlayPhase {
 }
 
 const val DEFAULT_HOTWORDS =
-    "SuperWhisper, Jetpack Compose, TailwindCSS, OpenAI, Anthropic, ChatGPT, Claude, DeepSeek, GitHub"
+    "Bolo!, Jetpack Compose, TailwindCSS, OpenAI, Anthropic, ChatGPT, Claude, DeepSeek, GitHub"
 
 const val DEFAULT_CONTEXT_PROMPT =
     "This is a technical discussion about building mobile Android apps with Jetpack Compose, Kotlin, local Whisper dictation, and TailwindCSS."
