@@ -202,12 +202,11 @@ fun InsightsScreen(
                         } else {
                             val maxWords = (stats.dailyPoints.maxOfOrNull { it.words } ?: 0).coerceAtLeast(1)
                             val trackColor = extras.surfaceHigh
-                            val barReveal = remember(stats.dailyPoints) { Animatable(0f) }
-                            LaunchedEffect(stats.dailyPoints) {
-                                barReveal.snapTo(0f)
+                            val barReveal = remember { Animatable(0f) }
+                            LaunchedEffect(Unit) {
                                 barReveal.animateTo(
                                     targetValue = 1f,
-                                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+                                    animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
                                 )
                             }
                             Canvas(

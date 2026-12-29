@@ -500,7 +500,7 @@ private fun OverlayPreviewCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = CircleShape,
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier
                         .weight(1f)
@@ -522,7 +522,7 @@ private fun OverlayPreviewCard(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = CircleShape,
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier

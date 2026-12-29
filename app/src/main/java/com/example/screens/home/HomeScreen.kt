@@ -114,7 +114,7 @@ fun HomeScreen(
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
         ) {
             // Primary desktop-matched Tap to Speak button
-            item {
+            item(key = "tap_to_speak") {
                 val isRecording = uiState.dictationPhase == OverlayPhase.RECORDING
                 val isPaused = uiState.dictationPhase == OverlayPhase.PAUSED
                 val isProcessing = uiState.dictationPhase == OverlayPhase.PROCESSING
@@ -123,13 +123,13 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(64.dp)
-                        .clip(RoundedCornerShape(18.dp))
+                        .clip(CircleShape)
                         .clickable(
                             enabled = !isProcessing && uiState.isModelReady,
                             onClick = onTapToSpeak,
                         )
                         .testTag("home_tap_to_speak_button"),
-                    shape = RoundedCornerShape(18.dp),
+                    shape = CircleShape,
                     color = extras.surfaceElevated,
                     border = BorderStroke(
                         width = 1.dp,
@@ -211,7 +211,7 @@ fun HomeScreen(
             }
 
             // Quiet secondary row: Floating mic toggle, Configure, Test pad toggle
-            item {
+            item(key = "secondary_actions") {
                 Spacer(Modifier.height(16.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -225,7 +225,7 @@ fun HomeScreen(
                             .weight(1f)
                             .height(42.dp)
                             .testTag("home_toggle_floating_button"),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = CircleShape,
                         border = BorderStroke(
                             1.dp,
                             if (uiState.isServiceRunning) extras.statusReady else MaterialTheme.colorScheme.outline,
@@ -251,7 +251,7 @@ fun HomeScreen(
                         modifier = Modifier
                             .height(42.dp)
                             .testTag("home_test_pad_toggle"),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = CircleShape,
                         border = BorderStroke(
                             1.dp,
                             if (showTestPad) extras.accentTerracotta else MaterialTheme.colorScheme.outline,
@@ -270,7 +270,7 @@ fun HomeScreen(
                         modifier = Modifier
                             .height(42.dp)
                             .testTag("home_configure_overlay_button"),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = CircleShape,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         contentPadding = PaddingValues(horizontal = 12.dp),
                     ) {
@@ -284,7 +284,7 @@ fun HomeScreen(
             }
 
             // Expandable quick Test Pad (auto-shown when recording stops if text pasted or toggled)
-            item {
+            item(key = "test_pad") {
                 AnimatedVisibility(visible = showTestPad || uiState.testPadText.isNotEmpty()) {
                     Column(
                         modifier = Modifier
@@ -347,7 +347,7 @@ fun HomeScreen(
             }
 
             // Editorial serif History header (matches Screenshot 2)
-            item {
+            item(key = "history_header") {
                 Spacer(Modifier.height(28.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -409,7 +409,7 @@ fun HomeScreen(
             }
 
             if (uiState.historyEntries.isEmpty()) {
-                item {
+                item(key = "history_empty") {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -431,7 +431,7 @@ fun HomeScreen(
                     }
                 }
             } else {
-                item {
+                item(key = "history_top_divider") {
                     Spacer(Modifier.height(6.dp))
                     HorizontalDivider(color = extras.outlineSubtle)
                 }
@@ -525,7 +525,7 @@ fun HomeScreen(
                         modifier = Modifier
                             .weight(1f)
                             .height(46.dp),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -538,7 +538,7 @@ fun HomeScreen(
                     OutlinedButton(
                         onClick = { onDeleteHistory(entry) },
                         modifier = Modifier.height(46.dp),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = CircleShape,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     ) {
                         Icon(

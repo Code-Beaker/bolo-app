@@ -1,20 +1,24 @@
 package com.example.screens.dictionary
 
 import android.app.Application
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.SuperWhisperApp
 import com.example.data.DictionaryWordEntity
 import com.example.models.DEFAULT_CONTEXT_PROMPT
 import com.example.models.DEFAULT_HOTWORDS
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+@Immutable
 data class DictionaryUiState(
     val hotwords: String = DEFAULT_HOTWORDS,
     val contextPrompt: String = DEFAULT_CONTEXT_PROMPT,
@@ -78,7 +82,7 @@ class DictionaryViewModel(application: Application) : AndroidViewModel(applicati
             showAddDialog = showDialog,
             justSaved = justSaved && !dirty,
         )
-    }.stateIn(
+    }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = DictionaryUiState(),

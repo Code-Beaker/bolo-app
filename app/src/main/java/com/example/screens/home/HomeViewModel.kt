@@ -1,6 +1,7 @@
 package com.example.screens.home
 
 import android.app.Application
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.SuperWhisperApp
@@ -25,11 +26,13 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
+@Immutable
 data class HomeUiState(
     val preferences: AppPreferences = AppPreferences(),
     val isServiceRunning: Boolean = false,
@@ -72,6 +75,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _phase,
         _elapsed,
         _draft,
+        container.transcriptionEngine.modelState,
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         val prefs = values[0] as AppPreferences
@@ -85,8 +89,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val phase = values[7] as OverlayPhase
         val elapsed = values[8] as Int
         val draft = values[9] as DictationDraft?
-        val isModelReady = container.transcriptionEngine.modelState.value ==
-            com.example.engine.ModelLoadState.Ready
+        val modelLoadState = values[10] as com.example.engine.ModelLoadState
+        val isModelReady = modelLoadState == com.example.engine.ModelLoadState.Ready
 
         val trimmed = query.trim()
         val filtered = if (trimmed.isEmpty()) {
@@ -110,7 +114,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             lastError = serviceStatus.lastError,
             isModelReady = isModelReady,
         )
-    }.stateIn(
+    }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = HomeUiState(),

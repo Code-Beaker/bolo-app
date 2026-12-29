@@ -1,6 +1,7 @@
 package com.example.screens.settings
 
 import android.app.Application
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.SuperWhisperApp
@@ -21,13 +22,16 @@ import com.example.services.FloatingOverlayService
 import com.example.utils.PermissionHelper
 import com.example.utils.UpdateCheckResult
 import com.example.utils.UpdateChecker
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+@Immutable
 data class SettingsUiState(
     val preferences: AppPreferences = AppPreferences(),
     val isServiceRunning: Boolean = false,
@@ -101,7 +105,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             downloadedBackends = downloaded,
             updateCheckResult = updateResult,
         )
-    }.stateIn(
+    }.flowOn(Dispatchers.IO).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = SettingsUiState(

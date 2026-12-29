@@ -228,7 +228,7 @@ fun OnboardingScreen(
                     if (step > 0) {
                         OutlinedButton(
                             onClick = { step -= 1 },
-                            shape = RoundedCornerShape(8.dp),
+                            shape = CircleShape,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                             modifier = Modifier
                                 .weight(1f)
@@ -251,7 +251,7 @@ fun OnboardingScreen(
                                 onFinish()
                             }
                         },
-                        shape = RoundedCornerShape(8.dp),
+                        shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -450,7 +450,7 @@ private fun PermissionOnboardingCard(
                 if (!isGranted) {
                     OutlinedButton(
                         onClick = onAction,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = CircleShape,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         modifier = Modifier
                             .heightIn(min = 44.dp)
