@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 
 @Immutable
 data class SettingsUiState(
+    val isPreferencesLoaded: Boolean = false,
     val preferences: AppPreferences = AppPreferences(),
     val isServiceRunning: Boolean = false,
     val permissions: PermissionStatus = PermissionStatus(),
@@ -95,6 +96,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             .toSet()
 
         SettingsUiState(
+            isPreferencesLoaded = true,
             preferences = prefs,
             isServiceRunning = serviceStatus.isRunning,
             permissions = perms,

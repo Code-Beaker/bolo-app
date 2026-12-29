@@ -300,6 +300,15 @@ fun SuperWhisperRoot(
         val currentRoute = navBackStackEntry?.destination?.route
         val showEditorialChrome = currentRoute == null || currentRoute == Routes.MAIN_TABS
 
+        if (!settingsState.isPreferencesLoaded) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background),
+            )
+            return@SuperWhisperTheme
+        }
+
         if (!settingsState.preferences.hasCompletedOnboarding) {
             OnboardingScreen(
                 permissions = settingsState.permissions,
@@ -375,7 +384,7 @@ fun SuperWhisperRoot(
                         else -> extras.statusReady
                     }
 
-                    EditorialTopHeaderAndTabs(
+                    EditorialTopHeader(
                         title = "Bolo!",
                         statusLabel = statusLabel,
                         statusColor = statusColor,
@@ -384,6 +393,12 @@ fun SuperWhisperRoot(
                             val next = if (isDarkActive) ThemeMode.LIGHT else ThemeMode.DARK
                             settingsViewModel.setThemeMode(next)
                         },
+                    )
+                }
+            },
+            bottomBar = {
+                if (showEditorialChrome) {
+                    FloatingPillBottomNav(
                         selectedTabIndex = pagerState.currentPage,
                         onSelectTab = { index ->
                             scope.launch {
@@ -755,14 +770,12 @@ fun SuperWhisperRoot(
 }
 
 @Composable
-private fun EditorialTopHeaderAndTabs(
+private fun EditorialTopHeader(
     title: String,
     statusLabel: String,
     statusColor: Color,
     isDarkActive: Boolean,
     onToggleTheme: () -> Unit,
-    selectedTabIndex: Int,
-    onSelectTab: (Int) -> Unit,
 ) {
     val extras = LocalSuperWhisperExtras.current
 
@@ -775,67 +788,86 @@ private fun EditorialTopHeaderAndTabs(
             ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 600.dp)
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Spacer(Modifier.height(14.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
 
-            // Title row: Bolo! (serif) | Ready dot + Dark/Light toggle
             Row(
-                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
+                ReadyStatusIndicator(
+                    label = statusLabel,
+                    dotColor = statusColor,
                 )
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                Surface(
+                    shape = CircleShape,
+                    color = extras.surfaceElevated,
+                    border = BorderStroke(1.dp, extras.outlineSubtle),
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onToggleTheme)
+                        .testTag("header_theme_toggle"),
                 ) {
-                    ReadyStatusIndicator(
-                        label = statusLabel,
-                        dotColor = statusColor,
-                    )
-
-                    Surface(
-                        shape = CircleShape,
-                        color = extras.surfaceElevated,
-                        border = BorderStroke(1.dp, extras.outlineSubtle),
-                        modifier = Modifier
-                            .heightIn(min = 44.dp)
-                            .clip(CircleShape)
-                            .clickable(onClick = onToggleTheme)
-                            .testTag("header_theme_toggle"),
+                    Box(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Box(
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = if (isDarkActive) "Light" else "Dark",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
+                        Text(
+                            text = if (isDarkActive) "Light" else "Dark",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
                     }
                 }
             }
+        }
 
-            Spacer(Modifier.height(12.dp))
+        HorizontalDivider(color = extras.outlineSubtle)
+    }
+}
 
-            // Pill tab bar with solid rounded active background
+@Composable
+private fun FloatingPillBottomNav(
+    selectedTabIndex: Int,
+    onSelectTab: (Int) -> Unit,
+) {
+    val extras = LocalSuperWhisperExtras.current
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color.Transparent)
+            .windowInsetsPadding(
+                WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
+            )
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = extras.surfaceElevated,
+            border = BorderStroke(1.dp, extras.outlineSubtle),
+            shadowElevation = 6.dp,
+            modifier = Modifier.widthIn(max = 520.dp),
+        ) {
             Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 editorialTabs.forEachIndexed { index, tab ->
@@ -860,7 +892,7 @@ private fun EditorialTopHeaderAndTabs(
                     )
                     Box(
                         modifier = Modifier
-                            .heightIn(min = 40.dp)
+                            .heightIn(min = 42.dp)
                             .clip(CircleShape)
                             .background(containerColor)
                             .clickable { onSelectTab(index) }
@@ -879,10 +911,6 @@ private fun EditorialTopHeaderAndTabs(
                     }
                 }
             }
-
-            Spacer(Modifier.height(10.dp))
         }
-
-        HorizontalDivider(color = extras.outlineSubtle)
     }
 }
