@@ -784,17 +784,14 @@ class FloatingOverlayService : Service() {
         val targetY = params.y.coerceIn(minY, maxY)
 
         if (targetX != params.x || targetY != params.y) {
-            if (centerIfWide && view.width > dpToPx(120)) {
-                animateOverlayXTo(targetX, durationMs = 220L)
-                animateOverlayYTo(targetY, durationMs = 220L)
-            } else {
-                params.x = targetX
-                params.y = targetY
-                try {
-                    windowManager?.updateViewLayout(view, params)
-                } catch (_: Exception) {
-                    // Ignore if view detached
-                }
+            positionAnimatorX?.cancel()
+            positionAnimatorY?.cancel()
+            params.x = targetX
+            params.y = targetY
+            try {
+                windowManager?.updateViewLayout(view, params)
+            } catch (_: Exception) {
+                // Ignore if view detached
             }
         }
     }
