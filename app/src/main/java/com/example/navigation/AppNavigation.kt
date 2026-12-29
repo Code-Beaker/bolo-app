@@ -6,11 +6,15 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -393,20 +397,37 @@ fun SuperWhisperRoot(
                 }
             },
         ) { innerPadding ->
+            val tabOrder = remember {
+                editorialTabs.mapIndexed { index, tab -> tab.route to index }.toMap()
+            }
             NavHost(
                 navController = navController,
                 startDestination = Routes.DICTATE,
                 enterTransition = {
-                    fadeIn(tween(200)) + slideInVertically(tween(220)) { it / 28 }
+                    val from = tabOrder[initialState.destination.route] ?: 0
+                    val to = tabOrder[targetState.destination.route] ?: 0
+                    val forward = to >= from
+                    fadeIn(tween(190, easing = FastOutSlowInEasing)) +
+                        slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { width ->
+                            if (forward) width / 10 else -width / 10
+                        }
                 },
                 exitTransition = {
-                    fadeOut(tween(140))
+                    val from = tabOrder[initialState.destination.route] ?: 0
+                    val to = tabOrder[targetState.destination.route] ?: 0
+                    val forward = to >= from
+                    fadeOut(tween(140, easing = FastOutSlowInEasing)) +
+                        slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { width ->
+                            if (forward) -width / 14 else width / 14
+                        }
                 },
                 popEnterTransition = {
-                    fadeIn(tween(200)) + slideInVertically(tween(220)) { -it / 28 }
+                    fadeIn(tween(190, easing = FastOutSlowInEasing)) +
+                        slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { -it / 10 }
                 },
                 popExitTransition = {
-                    fadeOut(tween(140))
+                    fadeOut(tween(140, easing = FastOutSlowInEasing)) +
+                        slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { it / 14 }
                 },
                 modifier = Modifier.padding(innerPadding),
             ) {
@@ -780,11 +801,11 @@ private fun EditorialTopHeaderAndTabs(
                         dotColor = statusColor,
                     )
 
-                    val toggleShape = RoundedCornerShape(6.dp)
+                    val toggleShape = RoundedCornerShape(999.dp)
                     Surface(
                         shape = toggleShape,
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        color = extras.surfaceElevated,
+                        border = BorderStroke(1.dp, extras.outlineSubtle),
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .clip(toggleShape)
@@ -816,7 +837,10 @@ private fun EditorialTopHeaderAndTabs(
                     val selected = currentRoute == tab.route
                     val indicatorWidth by animateDpAsState(
                         targetValue = if (selected) 56.dp else 0.dp,
-                        animationSpec = tween(220),
+                        animationSpec = spring(
+                            dampingRatio = 0.85f,
+                            stiffness = Spring.StiffnessMedium,
+                        ),
                         label = "tab_indicator_width",
                     )
                     val indicatorColor by animateColorAsState(
@@ -853,7 +877,8 @@ private fun EditorialTopHeaderAndTabs(
                         Box(
                             modifier = Modifier
                                 .width(indicatorWidth)
-                                .height(2.dp)
+                                .height(2.5.dp)
+                                .clip(RoundedCornerShape(999.dp))
                                 .background(indicatorColor),
                         )
                     }
