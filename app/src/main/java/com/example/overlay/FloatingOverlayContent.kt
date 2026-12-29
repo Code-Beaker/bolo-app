@@ -117,6 +117,7 @@ fun FloatingOverlayContent(
                     isPaused = phase == OverlayPhase.PAUSED,
                     elapsedSeconds = elapsedSeconds,
                     scale = scale,
+                    blurEnabled = preferences.blurEffectsEnabled,
                     modifier = dragModifier,
                     onPauseResume = onPauseResume,
                     onStop = onStopRecording,
@@ -127,10 +128,15 @@ fun FloatingOverlayContent(
 
         OverlayPhase.PROCESSING -> {
             val extras = LocalSuperWhisperExtras.current
+            val pillBg = if (preferences.blurEffectsEnabled) {
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
+            } else {
+                MaterialTheme.colorScheme.surface
+            }
             Surface(
                 modifier = dragModifier,
                 shape = RoundedCornerShape(999.dp),
-                color = MaterialTheme.colorScheme.surface,
+                color = pillBg,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 shadowElevation = 0.dp,
             ) {
@@ -295,17 +301,23 @@ private fun ActiveRecordingPill(
     isPaused: Boolean,
     elapsedSeconds: Int,
     scale: Float,
+    blurEnabled: Boolean = false,
     modifier: Modifier = Modifier,
     onPauseResume: () -> Unit,
     onStop: () -> Unit,
     onClose: () -> Unit,
 ) {
     val extras = LocalSuperWhisperExtras.current
+    val pillColor = if (blurEnabled) {
+        MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
     Surface(
         modifier = modifier
             .testTag("overlay_recording_pill"),
         shape = RoundedCornerShape(999.dp),
-        color = MaterialTheme.colorScheme.surface,
+        color = pillColor,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         shadowElevation = 0.dp,
     ) {
