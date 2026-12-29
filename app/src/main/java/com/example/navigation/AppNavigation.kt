@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -62,11 +63,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
@@ -363,12 +366,289 @@ fun SuperWhisperRoot(
             return@SuperWhisperTheme
         }
 
+        val blurEnabled = settingsState.preferences.blurEffectsEnabled
+        val safeDrawingPadding = WindowInsets.safeDrawing.asPaddingValues()
+        val topOverlayPadding = safeDrawingPadding.calculateTopPadding() + 72.dp
+        val bottomOverlayPadding = safeDrawingPadding.calculateBottomPadding() + 84.dp
+
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = MaterialTheme.colorScheme.background,
-            contentWindowInsets = WindowInsets.safeDrawing,
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-            topBar = {
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            snackbarHost = {
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                        .padding(bottom = if (showEditorialChrome) 74.dp else 8.dp),
+                )
+            },
+        ) { _ ->
+            Box(modifier = Modifier.fillMaxSize()) {
+                NavHost(
+                    navController = navController,
+                    startDestination = Routes.MAIN_TABS,
+                    enterTransition = {
+                        fadeIn(tween(180, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { it / 10 }
+                    },
+                    exitTransition = {
+                        fadeOut(tween(140, easing = FastOutSlowInEasing)) +
+                            slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { -it / 14 }
+                    },
+                    popEnterTransition = {
+                        fadeIn(tween(180, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { -it / 10 }
+                    },
+                    popExitTransition = {
+                        fadeOut(tween(140, easing = FastOutSlowInEasing)) +
+                            slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { it / 14 }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    composable(Routes.MAIN_TABS) {
+                        HorizontalPager(
+                            state = pagerState,
+                            beyondViewportPageCount = 3,
+                            key = { index -> editorialTabs[index].route },
+                            modifier = Modifier.fillMaxSize(),
+                        ) { page ->
+                            when (page) {
+                                0 -> HomeScreen(
+                                    uiState = homeState,
+                                    topContentPadding = topOverlayPadding,
+                                    bottomContentPadding = bottomOverlayPadding,
+                                    onTapToSpeak = {
+                                        if (!isModelReady) return@HomeScreen
+                                        val needsMic = homeState.dictationPhase == OverlayPhase.COLLAPSED ||
+                                            homeState.dictationPhase == OverlayPhase.PREVIEW
+                                        if (needsMic && !PermissionHelper.hasMicrophonePermission(context)) {
+                                            pendingDictationAfterMic = true
+                                            micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                        } else {
+                                            homeViewModel.toggleTapToSpeak()
+                                        }
+                                    },
+                                    onStartInlineDictation = {
+                                        if (!isModelReady) return@HomeScreen
+                                        if (!PermissionHelper.hasMicrophonePermission(context)) {
+                                            pendingDictationAfterMic = true
+                                            micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                        } else {
+                                            homeViewModel.startDictation()
+                                        }
+                                    },
+                                    onToggleFloatingMic = {
+                                        if (homeState.isServiceRunning) {
+                                            homeViewModel.setFloatingServiceEnabled(false)
+                                            scope.launch {
+                                                snackbarHostState.showSnackbar("Floating pill stopped.")
+                                            }
+                                        } else {
+                                            requestStartOverlayFlow()
+                                        }
+                                    },
+                                    onOpenOverlayConfig = {
+                                        navController.navigate(Routes.OVERLAY_CONFIG) {
+                                            launchSingleTop = true
+                                        }
+                                    },
+                                    onCopyText = { text ->
+                                        if (homeViewModel.copyText(text)) {
+                                            scope.launch {
+                                                snackbarHostState.showSnackbar("Copied to clipboard")
+                                            }
+                                        }
+                                    },
+                                    onDeleteHistory = { entry ->
+                                        homeViewModel.deleteHistoryEntry(entry)
+                                        scope.launch {
+                                            val res = snackbarHostState.showSnackbar(
+                                                message = "Transcription deleted",
+                                                actionLabel = "Undo",
+                                                duration = SnackbarDuration.Short,
+                                            )
+                                            if (res == SnackbarResult.ActionPerformed) {
+                                                homeViewModel.undoDeleteHistory()
+                                            }
+                                        }
+                                    },
+                                    onClearAllHistory = {
+                                        homeViewModel.clearAllHistory()
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar("All transcription history deleted")
+                                        }
+                                    },
+                                    onHistoryQueryChange = { homeViewModel.updateHistoryQuery(it) },
+                                    onSelectHistoryEntry = { homeViewModel.selectHistoryEntry(it) },
+                                    onTestPadChange = { homeViewModel.updateTestPad(it) },
+                                    onPasteTestPad = {
+                                        val pasted = homeViewModel.pasteFromClipboard()
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar(
+                                                if (pasted) "Pasted from clipboard" else "Clipboard is empty",
+                                            )
+                                        }
+                                    },
+                                    onClearTestPad = { homeViewModel.clearTestPad() },
+                                    onPauseResumeDictation = { homeViewModel.togglePause() },
+                                    onStopDictation = { homeViewModel.stopDictation() },
+                                    onInsertToTestPad = { text ->
+                                        homeViewModel.insertDraftToTestPad(text)
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar("Inserted into Test Pad & copied")
+                                        }
+                                    },
+                                    onDismissDictation = { homeViewModel.dismissDictation() },
+                                )
+
+                                1 -> {
+                                    val insightsStats by insightsViewModel.stats.collectAsStateWithLifecycle()
+                                    InsightsScreen(
+                                        stats = insightsStats,
+                                        topContentPadding = topOverlayPadding,
+                                        bottomContentPadding = bottomOverlayPadding,
+                                    )
+                                }
+
+                                2 -> {
+                                    val dictionaryState by dictionaryViewModel.uiState.collectAsStateWithLifecycle()
+                                    DictionaryScreen(
+                                        uiState = dictionaryState,
+                                        topContentPadding = topOverlayPadding,
+                                        bottomContentPadding = bottomOverlayPadding,
+                                        onHotwordsChange = { dictionaryViewModel.updateHotwords(it) },
+                                        onContextPromptChange = { dictionaryViewModel.updateContextPrompt(it) },
+                                        onSaveContextChanges = {
+                                            dictionaryViewModel.saveContextChanges()
+                                            scope.launch {
+                                                snackbarHostState.showSnackbar("Dictionary saved")
+                                            }
+                                        },
+                                        onSelectRow = { dictionaryViewModel.selectRow(it) },
+                                        onAddClick = { dictionaryViewModel.openAddDialog() },
+                                        onEditRow = { dictionaryViewModel.openEditDialog(it) },
+                                        onRemoveSelected = {
+                                            val removed = dictionaryViewModel.removeSelectedReplacement()
+                                            if (removed != null) {
+                                                scope.launch {
+                                                    val res = snackbarHostState.showSnackbar(
+                                                        message = "Removed \"${removed.term}\"",
+                                                        actionLabel = "Undo",
+                                                        duration = SnackbarDuration.Short,
+                                                    )
+                                                    if (res == SnackbarResult.ActionPerformed) {
+                                                        dictionaryViewModel.undoRemove()
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        onSaveReplacement = { heard, replaceWith ->
+                                            dictionaryViewModel.saveReplacement(heard, replaceWith)
+                                        },
+                                        onDismissDialog = { dictionaryViewModel.dismissDialog() },
+                                    )
+                                }
+
+                                3 -> SettingsScreen(
+                                    uiState = settingsState,
+                                    topContentPadding = topOverlayPadding,
+                                    bottomContentPadding = bottomOverlayPadding,
+                                    onOpenOverlayConfig = {
+                                        navController.navigate(Routes.OVERLAY_CONFIG) {
+                                            launchSingleTop = true
+                                        }
+                                    },
+                                    onSelectBackend = { backend ->
+                                        settingsViewModel.selectSpeechBackend(backend) { alreadyDownloaded ->
+                                            if (alreadyDownloaded) {
+                                                scope.launch {
+                                                    snackbarHostState.showSnackbar("Switched to ${backend.displayName}")
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onThemeSelected = { settingsViewModel.setThemeMode(it) },
+                                    onFontModeSelected = { settingsViewModel.setFontMode(it) },
+                                    onAccentColorSelected = { settingsViewModel.setAccentColor(it) },
+                                    onBlurEffectsChanged = { settingsViewModel.setBlurEffectsEnabled(it) },
+                                    onLanguageSelected = { settingsViewModel.setDefaultLanguage(it) },
+                                    onMicModeSelected = { settingsViewModel.setMicPermissionMode(it) },
+                                    onAutoPasteOnStopChanged = { settingsViewModel.setAutoPasteOnStop(it) },
+                                    onMinimalRecordingPillChanged = { settingsViewModel.setMinimalRecordingPill(it) },
+                                    onHapticsChanged = { settingsViewModel.setHapticFeedback(it) },
+                                    onAutoSaveChanged = { settingsViewModel.setAutoSaveHistory(it) },
+                                    onCheckForUpdates = { settingsViewModel.checkForUpdates(notifyIfAvailable = false) },
+                                    onOpenUpdateUrl = { url -> UpdateChecker.openReleaseInBrowser(context, url) },
+                                    historyCount = homeState.totalHistoryCount,
+                                    onClearAllHistory = {
+                                        homeViewModel.clearAllHistory()
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar("All transcription history deleted")
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    composable(Routes.OVERLAY_CONFIG) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .windowInsetsPadding(WindowInsets.safeDrawing),
+                        ) {
+                            OverlayConfigScreen(
+                                preferences = settingsState.preferences,
+                                permissions = settingsState.permissions,
+                                isServiceRunning = settingsState.isServiceRunning,
+                                onBack = { navController.popBackStack() },
+                                onToggleOverlay = { enable ->
+                                    if (enable) {
+                                        requestStartOverlayFlow()
+                                    } else {
+                                        settingsViewModel.setFloatingServiceEnabled(false)
+                                    }
+                                },
+                                onStartService = { requestStartOverlayFlow() },
+                                onStopService = {
+                                    settingsViewModel.setFloatingServiceEnabled(false)
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar("Floating pill service stopped.")
+                                    }
+                                },
+                                onRequestOverlayPermission = {
+                                    pendingStartAfterPermission = true
+                                    runCatching {
+                                        context.startActivity(PermissionHelper.createOverlaySettingsIntent(context))
+                                    }.onFailure {
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar("Could not open overlay permission settings.")
+                                        }
+                                    }
+                                },
+                                onRequestNotificationPermission = {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                },
+                                onRequestMicPermission = {
+                                    micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                },
+                                onRequestAutoPastePermission = {
+                                    showAutoPasteDisclosureDialog = true
+                                },
+                                onAutoPasteOnStopChanged = {
+                                    settingsViewModel.setAutoPasteOnStop(it)
+                                },
+                                onStyleSelected = { settingsViewModel.setOverlayStyle(it) },
+                                onDockSideSelected = { settingsViewModel.setDockSide(it) },
+                                onSizeSelected = { settingsViewModel.setButtonSize(it) },
+                            )
+                        }
+                    }
+                }
+
                 if (showEditorialChrome) {
                     val statusLabel = when {
                         modelLoadState is ModelLoadState.Loading -> "Loading…"
@@ -389,17 +669,17 @@ fun SuperWhisperRoot(
                         statusLabel = statusLabel,
                         statusColor = statusColor,
                         isDarkActive = isDarkActive,
+                        blurEnabled = blurEnabled,
                         onToggleTheme = {
                             val next = if (isDarkActive) ThemeMode.LIGHT else ThemeMode.DARK
                             settingsViewModel.setThemeMode(next)
                         },
+                        modifier = Modifier.align(Alignment.TopCenter),
                     )
-                }
-            },
-            bottomBar = {
-                if (showEditorialChrome) {
+
                     FloatingPillBottomNav(
                         selectedTabIndex = pagerState.currentPage,
+                        blurEnabled = blurEnabled,
                         onSelectTab = { index ->
                             scope.launch {
                                 pagerState.animateScrollToPage(
@@ -408,253 +688,7 @@ fun SuperWhisperRoot(
                                 )
                             }
                         },
-                    )
-                }
-            },
-        ) { innerPadding ->
-            NavHost(
-                navController = navController,
-                startDestination = Routes.MAIN_TABS,
-                enterTransition = {
-                    fadeIn(tween(180, easing = FastOutSlowInEasing)) +
-                        slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { it / 10 }
-                },
-                exitTransition = {
-                    fadeOut(tween(140, easing = FastOutSlowInEasing)) +
-                        slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { -it / 14 }
-                },
-                popEnterTransition = {
-                    fadeIn(tween(180, easing = FastOutSlowInEasing)) +
-                        slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { -it / 10 }
-                },
-                popExitTransition = {
-                    fadeOut(tween(140, easing = FastOutSlowInEasing)) +
-                        slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { it / 14 }
-                },
-                modifier = Modifier.padding(innerPadding),
-            ) {
-                composable(Routes.MAIN_TABS) {
-                    HorizontalPager(
-                        state = pagerState,
-                        beyondViewportPageCount = 3,
-                        key = { index -> editorialTabs[index].route },
-                        modifier = Modifier.fillMaxSize(),
-                    ) { page ->
-                        when (page) {
-                            0 -> HomeScreen(
-                                uiState = homeState,
-                                onTapToSpeak = {
-                                    if (!isModelReady) return@HomeScreen
-                                    val needsMic = homeState.dictationPhase == OverlayPhase.COLLAPSED ||
-                                        homeState.dictationPhase == OverlayPhase.PREVIEW
-                                    if (needsMic && !PermissionHelper.hasMicrophonePermission(context)) {
-                                        pendingDictationAfterMic = true
-                                        micLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                    } else {
-                                        homeViewModel.toggleTapToSpeak()
-                                    }
-                                },
-                                onStartInlineDictation = {
-                                    if (!isModelReady) return@HomeScreen
-                                    if (!PermissionHelper.hasMicrophonePermission(context)) {
-                                        pendingDictationAfterMic = true
-                                        micLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                    } else {
-                                        homeViewModel.startDictation()
-                                    }
-                                },
-                                onToggleFloatingMic = {
-                                    if (homeState.isServiceRunning) {
-                                        homeViewModel.setFloatingServiceEnabled(false)
-                                        scope.launch {
-                                            snackbarHostState.showSnackbar("Floating pill stopped.")
-                                        }
-                                    } else {
-                                        requestStartOverlayFlow()
-                                    }
-                                },
-                                onOpenOverlayConfig = {
-                                    navController.navigate(Routes.OVERLAY_CONFIG) {
-                                        launchSingleTop = true
-                                    }
-                                },
-                                onCopyText = { text ->
-                                    if (homeViewModel.copyText(text)) {
-                                        scope.launch {
-                                            snackbarHostState.showSnackbar("Copied to clipboard")
-                                        }
-                                    }
-                                },
-                                onDeleteHistory = { entry ->
-                                    homeViewModel.deleteHistoryEntry(entry)
-                                    scope.launch {
-                                        val res = snackbarHostState.showSnackbar(
-                                            message = "Transcription deleted",
-                                            actionLabel = "Undo",
-                                            duration = SnackbarDuration.Short,
-                                        )
-                                        if (res == SnackbarResult.ActionPerformed) {
-                                            homeViewModel.undoDeleteHistory()
-                                        }
-                                    }
-                                },
-                                onClearAllHistory = {
-                                    homeViewModel.clearAllHistory()
-                                    scope.launch {
-                                        snackbarHostState.showSnackbar("All transcription history deleted")
-                                    }
-                                },
-                                onHistoryQueryChange = { homeViewModel.updateHistoryQuery(it) },
-                                onSelectHistoryEntry = { homeViewModel.selectHistoryEntry(it) },
-                                onTestPadChange = { homeViewModel.updateTestPad(it) },
-                                onPasteTestPad = {
-                                    val pasted = homeViewModel.pasteFromClipboard()
-                                    scope.launch {
-                                        snackbarHostState.showSnackbar(
-                                            if (pasted) "Pasted from clipboard" else "Clipboard is empty",
-                                        )
-                                    }
-                                },
-                                onClearTestPad = { homeViewModel.clearTestPad() },
-                                onPauseResumeDictation = { homeViewModel.togglePause() },
-                                onStopDictation = { homeViewModel.stopDictation() },
-                                onInsertToTestPad = { text ->
-                                    homeViewModel.insertDraftToTestPad(text)
-                                    scope.launch {
-                                        snackbarHostState.showSnackbar("Inserted into Test Pad & copied")
-                                    }
-                                },
-                                onDismissDictation = { homeViewModel.dismissDictation() },
-                            )
-
-                            1 -> {
-                                val insightsStats by insightsViewModel.stats.collectAsStateWithLifecycle()
-                                InsightsScreen(stats = insightsStats)
-                            }
-
-                            2 -> {
-                                val dictionaryState by dictionaryViewModel.uiState.collectAsStateWithLifecycle()
-                                DictionaryScreen(
-                                    uiState = dictionaryState,
-                                    onHotwordsChange = { dictionaryViewModel.updateHotwords(it) },
-                                    onContextPromptChange = { dictionaryViewModel.updateContextPrompt(it) },
-                                    onSaveContextChanges = {
-                                        dictionaryViewModel.saveContextChanges()
-                                        scope.launch {
-                                            snackbarHostState.showSnackbar("Dictionary saved")
-                                        }
-                                    },
-                                    onSelectRow = { dictionaryViewModel.selectRow(it) },
-                                    onAddClick = { dictionaryViewModel.openAddDialog() },
-                                    onEditRow = { dictionaryViewModel.openEditDialog(it) },
-                                    onRemoveSelected = {
-                                        val removed = dictionaryViewModel.removeSelectedReplacement()
-                                        if (removed != null) {
-                                            scope.launch {
-                                                val res = snackbarHostState.showSnackbar(
-                                                    message = "Removed \"${removed.term}\"",
-                                                    actionLabel = "Undo",
-                                                    duration = SnackbarDuration.Short,
-                                                )
-                                                if (res == SnackbarResult.ActionPerformed) {
-                                                    dictionaryViewModel.undoRemove()
-                                                }
-                                            }
-                                        }
-                                    },
-                                    onSaveReplacement = { heard, replaceWith ->
-                                        dictionaryViewModel.saveReplacement(heard, replaceWith)
-                                    },
-                                    onDismissDialog = { dictionaryViewModel.dismissDialog() },
-                                )
-                            }
-
-                            3 -> SettingsScreen(
-                                uiState = settingsState,
-                                onOpenOverlayConfig = {
-                                    navController.navigate(Routes.OVERLAY_CONFIG) {
-                                        launchSingleTop = true
-                                    }
-                                },
-                                onSelectBackend = { backend ->
-                                    settingsViewModel.selectSpeechBackend(backend) { alreadyDownloaded ->
-                                        if (alreadyDownloaded) {
-                                            scope.launch {
-                                                snackbarHostState.showSnackbar("Switched to ${backend.displayName}")
-                                            }
-                                        }
-                                    }
-                                },
-                                onThemeSelected = { settingsViewModel.setThemeMode(it) },
-                                onFontModeSelected = { settingsViewModel.setFontMode(it) },
-                                onAccentColorSelected = { settingsViewModel.setAccentColor(it) },
-                                onLanguageSelected = { settingsViewModel.setDefaultLanguage(it) },
-                                onMicModeSelected = { settingsViewModel.setMicPermissionMode(it) },
-                                onAutoPasteOnStopChanged = { settingsViewModel.setAutoPasteOnStop(it) },
-                                onMinimalRecordingPillChanged = { settingsViewModel.setMinimalRecordingPill(it) },
-                                onHapticsChanged = { settingsViewModel.setHapticFeedback(it) },
-                                onAutoSaveChanged = { settingsViewModel.setAutoSaveHistory(it) },
-                                onCheckForUpdates = { settingsViewModel.checkForUpdates(notifyIfAvailable = false) },
-                                onOpenUpdateUrl = { url -> UpdateChecker.openReleaseInBrowser(context, url) },
-                                historyCount = homeState.totalHistoryCount,
-                                onClearAllHistory = {
-                                    homeViewModel.clearAllHistory()
-                                    scope.launch {
-                                        snackbarHostState.showSnackbar("All transcription history deleted")
-                                    }
-                                },
-                            )
-                        }
-                    }
-                }
-
-                composable(Routes.OVERLAY_CONFIG) {
-                    OverlayConfigScreen(
-                        preferences = settingsState.preferences,
-                        permissions = settingsState.permissions,
-                        isServiceRunning = settingsState.isServiceRunning,
-                        onBack = { navController.popBackStack() },
-                        onToggleOverlay = { enable ->
-                            if (enable) {
-                                requestStartOverlayFlow()
-                            } else {
-                                settingsViewModel.setFloatingServiceEnabled(false)
-                            }
-                        },
-                        onStartService = { requestStartOverlayFlow() },
-                        onStopService = {
-                            settingsViewModel.setFloatingServiceEnabled(false)
-                            scope.launch {
-                                snackbarHostState.showSnackbar("Floating pill service stopped.")
-                            }
-                        },
-                        onRequestOverlayPermission = {
-                            pendingStartAfterPermission = true
-                            runCatching {
-                                context.startActivity(PermissionHelper.createOverlaySettingsIntent(context))
-                            }.onFailure {
-                                scope.launch {
-                                    snackbarHostState.showSnackbar("Could not open overlay permission settings.")
-                                }
-                            }
-                        },
-                        onRequestNotificationPermission = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            }
-                        },
-                        onRequestMicPermission = {
-                            micLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                        },
-                        onRequestAutoPastePermission = {
-                            showAutoPasteDisclosureDialog = true
-                        },
-                        onAutoPasteOnStopChanged = {
-                            settingsViewModel.setAutoPasteOnStop(it)
-                        },
-                        onStyleSelected = { settingsViewModel.setOverlayStyle(it) },
-                        onDockSideSelected = { settingsViewModel.setDockSide(it) },
-                        onSizeSelected = { settingsViewModel.setButtonSize(it) },
+                        modifier = Modifier.align(Alignment.BottomCenter),
                     )
                 }
             }
@@ -775,92 +809,125 @@ private fun EditorialTopHeader(
     statusLabel: String,
     statusColor: Color,
     isDarkActive: Boolean,
+    blurEnabled: Boolean,
     onToggleTheme: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val extras = LocalSuperWhisperExtras.current
+    val baseBg = MaterialTheme.colorScheme.background
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
-            .windowInsetsPadding(
-                WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-            ),
+        modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 600.dp)
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+                .background(if (blurEnabled) baseBg.copy(alpha = 0.80f) else baseBg)
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-
             Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 600.dp)
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                ReadyStatusIndicator(
-                    label = statusLabel,
-                    dotColor = statusColor,
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
                 )
 
-                Surface(
-                    shape = CircleShape,
-                    color = extras.surfaceElevated,
-                    border = BorderStroke(1.dp, extras.outlineSubtle),
-                    modifier = Modifier
-                        .heightIn(min = 44.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onToggleTheme)
-                        .testTag("header_theme_toggle"),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Box(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        contentAlignment = Alignment.Center,
+                    ReadyStatusIndicator(
+                        label = statusLabel,
+                        dotColor = statusColor,
+                    )
+
+                    Surface(
+                        shape = CircleShape,
+                        color = if (blurEnabled) extras.surfaceElevated.copy(alpha = 0.86f) else extras.surfaceElevated,
+                        border = BorderStroke(1.dp, extras.outlineSubtle),
+                        modifier = Modifier
+                            .heightIn(min = 44.dp)
+                            .clip(CircleShape)
+                            .clickable(onClick = onToggleTheme)
+                            .testTag("header_theme_toggle"),
                     ) {
-                        Text(
-                            text = if (isDarkActive) "Light" else "Dark",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
+                        Box(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = if (isDarkActive) "Light" else "Dark",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                     }
                 }
             }
         }
 
-        HorizontalDivider(color = extras.outlineSubtle)
+        if (blurEnabled) {
+            // Lightweight progressive vertical fade scrim under the top bar (120 Hz friendly)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(28.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            colorStops = arrayOf(
+                                0.0f to baseBg.copy(alpha = 0.80f),
+                                0.35f to baseBg.copy(alpha = 0.44f),
+                                0.72f to baseBg.copy(alpha = 0.14f),
+                                1.0f to Color.Transparent,
+                            ),
+                        ),
+                    ),
+            )
+        } else {
+            HorizontalDivider(color = extras.outlineSubtle)
+        }
     }
 }
 
 @Composable
 private fun FloatingPillBottomNav(
     selectedTabIndex: Int,
+    blurEnabled: Boolean,
     onSelectTab: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val extras = LocalSuperWhisperExtras.current
 
+    // Pure floating pill — zero solid background behind the navbar
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .background(Color.Transparent)
             .windowInsetsPadding(
                 WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
             )
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
             shape = CircleShape,
-            color = extras.surfaceElevated,
-            border = BorderStroke(1.dp, extras.outlineSubtle),
-            shadowElevation = 6.dp,
+            color = if (blurEnabled) {
+                extras.surfaceElevated.copy(alpha = 0.82f)
+            } else {
+                extras.surfaceElevated
+            },
+            border = BorderStroke(1.dp, extras.outlineSubtle.copy(alpha = if (blurEnabled) 0.9f else 1f)),
+            shadowElevation = if (blurEnabled) 8.dp else 6.dp,
             modifier = Modifier.widthIn(max = 520.dp),
         ) {
             Row(
@@ -903,7 +970,7 @@ private fun FloatingPillBottomNav(
                         Text(
                             text = tab.label,
                             style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                             ),
                             color = labelColor,
                             maxLines = 1,

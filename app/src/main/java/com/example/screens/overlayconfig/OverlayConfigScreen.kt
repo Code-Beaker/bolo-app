@@ -202,7 +202,7 @@ fun OverlayConfigScreen(
                                     disabledContentColor = extras.textTertiary,
                                 ),
                             ) {
-                                Text("Start")
+                                Text("Start", fontWeight = FontWeight.Bold)
                             }
                             OutlinedButton(
                                 onClick = onStopService,
@@ -217,7 +217,7 @@ fun OverlayConfigScreen(
                                     contentColor = MaterialTheme.colorScheme.onSurface,
                                 ),
                             ) {
-                                Text("Stop")
+                                Text("Stop", fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -475,7 +475,7 @@ private fun SegmentedOption(
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 },
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             )
         }
     }

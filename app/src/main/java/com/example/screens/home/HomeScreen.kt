@@ -63,6 +63,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.components.AnimatedWaveform
 import com.example.components.TranscriptionRow
@@ -95,6 +96,8 @@ fun HomeScreen(
     onStopDictation: () -> Unit,
     onInsertToTestPad: (String) -> Unit,
     onDismissDictation: () -> Unit,
+    topContentPadding: Dp = 20.dp,
+    bottomContentPadding: Dp = 20.dp,
     modifier: Modifier = Modifier,
 ) {
     val extras = LocalSuperWhisperExtras.current
@@ -116,7 +119,12 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 600.dp),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = topContentPadding + 16.dp,
+                bottom = bottomContentPadding,
+            ),
         ) {
             // Primary desktop-matched Tap to Speak button
             item(key = "tap_to_speak") {
@@ -181,7 +189,7 @@ fun HomeScreen(
                                 Spacer(Modifier.width(14.dp))
                                 Text(
                                     text = "Stop",
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                     color = extras.statusStop,
                                 )
                             }
@@ -195,8 +203,7 @@ fun HomeScreen(
                             else -> {
                                 Text(
                                     text = "Tap to Speak",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
@@ -246,7 +253,7 @@ fun HomeScreen(
                         Spacer(Modifier.width(7.dp))
                         Text(
                             text = if (uiState.isServiceRunning) "Pill active" else "Start pill",
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
@@ -265,7 +272,9 @@ fun HomeScreen(
                     ) {
                         Text(
                             text = "Test pad",
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = if (showTestPad) FontWeight.Bold else FontWeight.SemiBold,
+                            ),
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
@@ -281,7 +290,7 @@ fun HomeScreen(
                     ) {
                         Text(
                             text = "Overlay",
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                     }

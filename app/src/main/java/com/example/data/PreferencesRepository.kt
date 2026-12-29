@@ -44,6 +44,7 @@ class PreferencesRepository(private val context: Context) {
         val AUTO_SAVE_HISTORY = booleanPreferencesKey("auto_save_history")
         val AUTO_PASTE_ON_STOP = booleanPreferencesKey("auto_paste_on_stop")
         val MINIMAL_RECORDING_PILL = booleanPreferencesKey("minimal_recording_pill")
+        val BLUR_EFFECTS_ENABLED = booleanPreferencesKey("blur_effects_enabled")
         val LAUNCH_AT_STARTUP_UI = booleanPreferencesKey("launch_at_startup_ui")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
@@ -78,6 +79,7 @@ class PreferencesRepository(private val context: Context) {
             autoSaveHistory = prefs[Keys.AUTO_SAVE_HISTORY] ?: true,
             autoPasteOnStop = prefs[Keys.AUTO_PASTE_ON_STOP] ?: true,
             minimalRecordingPill = prefs[Keys.MINIMAL_RECORDING_PILL] ?: false,
+            blurEffectsEnabled = prefs[Keys.BLUR_EFFECTS_ENABLED] ?: true,
             launchAtStartupUiOnly = prefs[Keys.LAUNCH_AT_STARTUP_UI] ?: false,
             hasCompletedOnboarding = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
         )
@@ -144,6 +146,10 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setMinimalRecordingPill(enabled: Boolean) {
         context.superWhisperDataStore.edit { it[Keys.MINIMAL_RECORDING_PILL] = enabled }
+    }
+
+    suspend fun setBlurEffectsEnabled(enabled: Boolean) {
+        context.superWhisperDataStore.edit { it[Keys.BLUR_EFFECTS_ENABLED] = enabled }
     }
 
     suspend fun setLaunchAtStartupUiOnly(enabled: Boolean) {
