@@ -22,4 +22,7 @@ interface TranscriptionDao {
 
     @Query("DELETE FROM transcription_entries WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM transcription_entries")
+    suspend fun deleteAll()
 }

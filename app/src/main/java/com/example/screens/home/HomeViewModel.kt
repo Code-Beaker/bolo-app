@@ -20,6 +20,7 @@ import com.example.utils.PermissionHelper
 import com.example.utils.TimeFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -31,6 +32,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Immutable
 data class HomeUiState(
@@ -150,6 +152,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun clearAllHistory() {
+        lastDeleted = null
+        _selectedEntry.value = null
+        viewModelScope.launch(Dispatchers.IO) {
+            container.transcriptionRepository.deleteAll()
+        }
+    }
+
     fun updateTestPad(text: String) {
         _testPadText.value = text
     }
@@ -261,8 +271,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     _testPadText.value = if (current.isBlank()) draft.text else "$current\n\n${draft.text}"
                     HapticHelper.perform(getApplication(), prefs.hapticFeedbackEnabled, HapticHelper.Style.CONFIRM)
                 }
-                if (prefs.autoSaveHistory) {
-                    launch(Dispatchers.IO) {
+                val shouldSave = container.preferencesRepository.preferencesFlow.first().autoSaveHistory
+                if (shouldSave) {
+                    withContext(NonCancellable + Dispatchers.IO) {
                         container.transcriptionRepository.saveDraft(draft)
                     }
                 }
