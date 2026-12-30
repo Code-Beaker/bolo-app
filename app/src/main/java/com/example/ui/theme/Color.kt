@@ -43,3 +43,11 @@ val CrimsonStopDark = Color(0xFFE0645E)
 val CrimsonContainerDark = Color(0xFF381D1B)
 val AmberWarnDark = Color(0xFFDCA13C)
 val AmberContainerDark = Color(0xFF322714)
+
+// True-Black AMOLED Dark Palette
+val AmoledBackground = Color(0xFF000000)
+val AmoledSurface = Color(0xFF0A0A0A)
+val AmoledSurfaceSubtle = Color(0xFF121212)
+val AmoledTableHeader = Color(0xFF181818)
+val AmoledOutline = Color(0xFF2A2A2A)
+val AmoledOutlineSubtle = Color(0xFF1C1C1C)

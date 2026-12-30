@@ -63,6 +63,37 @@ class OverlayVisibilityTest {
     }
 
     @Test
+    fun `shouldShowOverlay hides pill when paused or in payment app`() {
+        assertFalse(
+            FloatingOverlayService.shouldShowOverlay(
+                phase = OverlayPhase.COLLAPSED,
+                a11yConnected = true,
+                keyboardOpen = true,
+                isPaused = true,
+            ),
+        )
+        assertFalse(
+            FloatingOverlayService.shouldShowOverlay(
+                phase = OverlayPhase.RECORDING,
+                a11yConnected = true,
+                keyboardOpen = true,
+                isPaused = true,
+            ),
+        )
+        assertFalse(
+            FloatingOverlayService.shouldShowOverlay(
+                phase = OverlayPhase.COLLAPSED,
+                a11yConnected = true,
+                keyboardOpen = true,
+                paymentAppForeground = true,
+            ),
+        )
+        assertTrue(TextPasteAccessibilityService.isKnownPaymentPackage("com.google.android.apps.nbu.paisa.user"))
+        assertTrue(TextPasteAccessibilityService.isKnownPaymentPackage("com.phonepe.app"))
+        assertFalse(TextPasteAccessibilityService.isKnownPaymentPackage("com.whatsapp"))
+    }
+
+    @Test
     fun `computeYAboveIme lifts pill when below keyboard top`() {
         val lifted = FloatingOverlayService.computeYAboveIme(
             currentY = 1800,

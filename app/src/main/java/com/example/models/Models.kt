@@ -32,6 +32,7 @@ enum class OverlaySize(val displayName: String, val scale: Float) {
 enum class ThemeMode(val displayName: String) {
     LIGHT("Light"),
     DARK("Dark"),
+    AMOLED("AMOLED"),
     SYSTEM("System"),
 }
 

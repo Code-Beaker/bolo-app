@@ -3,6 +3,7 @@ package com.example.navigation
 import android.app.Activity
 import android.Manifest
 import android.os.Build
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
@@ -10,6 +11,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.BorderStroke
@@ -56,6 +58,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -64,6 +67,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -82,7 +86,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.SuperWhisperApp
 import com.example.components.BackdropBlurState
-import com.example.components.ReadyStatusIndicator
+import com.example.components.BlurFadeDirection
 import com.example.components.backdropBlurEffect
 import com.example.components.backdropBlurSource
 import com.example.components.rememberBackdropBlurState
@@ -103,9 +107,11 @@ import com.example.screens.settings.SettingsViewModel
 import com.example.screens.setup.ModelSetupScreen
 import com.example.ui.theme.LocalSuperWhisperExtras
 import com.example.ui.theme.SuperWhisperTheme
+import com.example.services.TextPasteAccessibilityService
 import com.example.utils.PermissionHelper
 import com.example.utils.UpdateCheckResult
 import com.example.utils.UpdateChecker
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
 
 object Routes {
@@ -289,7 +295,7 @@ fun SuperWhisperRoot(
     ) {
         val extras = LocalSuperWhisperExtras.current
         val isDarkActive = when (settingsState.preferences.themeMode) {
-            ThemeMode.DARK -> true
+            ThemeMode.DARK, ThemeMode.AMOLED -> true
             ThemeMode.LIGHT -> false
             ThemeMode.SYSTEM -> isSystemInDarkTheme()
         }
@@ -405,19 +411,42 @@ fun SuperWhisperRoot(
                             slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { -it / 10 }
                     },
                     popExitTransition = {
-                        fadeOut(tween(140, easing = FastOutSlowInEasing)) +
-                            slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { it / 14 }
+                        fadeOut(tween(150, easing = FastOutSlowInEasing)) +
+                            scaleOut(tween(220, easing = FastOutSlowInEasing), targetScale = 0.94f) +
+                            slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) { it / 8 }
                     },
                     modifier = Modifier
                         .fillMaxSize()
                         .backdropBlurSource(backdropBlurState),
                 ) {
                     composable(Routes.MAIN_TABS) {
+                        var backProgress by remember { mutableFloatStateOf(0f) }
+                        PredictiveBackHandler(enabled = showEditorialChrome && pagerState.currentPage != 0) { progress ->
+                            try {
+                                progress.collect { backEvent ->
+                                    backProgress = backEvent.progress
+                                }
+                                backProgress = 0f
+                                pagerState.animateScrollToPage(
+                                    page = 0,
+                                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                                )
+                            } catch (_: CancellationException) {
+                                backProgress = 0f
+                            }
+                        }
                         HorizontalPager(
                             state = pagerState,
                             beyondViewportPageCount = 3,
                             key = { index -> editorialTabs[index].route },
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    val s = 1f - (backProgress * 0.05f)
+                                    scaleX = s
+                                    scaleY = s
+                                    translationX = backProgress * 28.dp.toPx()
+                                },
                         ) { page ->
                             when (page) {
                                 0 -> HomeScreen(
@@ -433,6 +462,14 @@ fun SuperWhisperRoot(
                                             micLauncher.launch(Manifest.permission.RECORD_AUDIO)
                                         } else {
                                             homeViewModel.toggleTapToSpeak()
+                                        }
+                                    },
+                                    onOpenInsights = {
+                                        scope.launch {
+                                            pagerState.animateScrollToPage(
+                                                page = 1,
+                                                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                                            )
                                         }
                                     },
                                     onStartInlineDictation = {
@@ -593,6 +630,29 @@ fun SuperWhisperRoot(
                                             snackbarHostState.showSnackbar("All transcription history deleted")
                                         }
                                     },
+                                    onPauseAutoPasteForPayments = {
+                                        val paused = TextPasteAccessibilityService.disableForPayments()
+                                        settingsViewModel.refreshPermissions()
+                                        homeViewModel.refreshPermissions()
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar(
+                                                if (paused) {
+                                                    "Auto-Paste paused — safe to use payment apps."
+                                                } else {
+                                                    "Open Accessibility settings to turn off Auto-Paste."
+                                                },
+                                            )
+                                        }
+                                    },
+                                    onOpenAccessibilitySettings = {
+                                        runCatching {
+                                            context.startActivity(PermissionHelper.createAccessibilitySettingsIntent())
+                                        }.onFailure {
+                                            scope.launch {
+                                                snackbarHostState.showSnackbar("Could not open Accessibility settings.")
+                                            }
+                                        }
+                                    },
                                 )
                             }
                         }
@@ -656,31 +716,10 @@ fun SuperWhisperRoot(
                 }
 
                 if (showEditorialChrome) {
-                    val statusLabel = when {
-                        modelLoadState is ModelLoadState.Loading -> "Loading…"
-                        modelLoadState is ModelLoadState.Error -> "Model error"
-                        homeState.dictationPhase == OverlayPhase.RECORDING -> "Recording"
-                        homeState.isServiceRunning -> "Live"
-                        else -> "Ready"
-                    }
-                    val statusColor = when {
-                        modelLoadState is ModelLoadState.Loading -> extras.statusWarning
-                        modelLoadState is ModelLoadState.Error -> extras.statusStop
-                        homeState.dictationPhase == OverlayPhase.RECORDING -> extras.statusStop
-                        else -> extras.statusReady
-                    }
-
                     EditorialTopHeader(
                         title = "Bolo!",
-                        statusLabel = statusLabel,
-                        statusColor = statusColor,
-                        isDarkActive = isDarkActive,
                         blurEnabled = blurEnabled,
                         backdropBlurState = backdropBlurState,
-                        onToggleTheme = {
-                            val next = if (isDarkActive) ThemeMode.LIGHT else ThemeMode.DARK
-                            settingsViewModel.setThemeMode(next)
-                        },
                         modifier = Modifier.align(Alignment.TopCenter),
                     )
 
@@ -814,12 +853,8 @@ fun SuperWhisperRoot(
 @Composable
 private fun EditorialTopHeader(
     title: String,
-    statusLabel: String,
-    statusColor: Color,
-    isDarkActive: Boolean,
     blurEnabled: Boolean,
     backdropBlurState: BackdropBlurState,
-    onToggleTheme: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val extras = LocalSuperWhisperExtras.current
@@ -834,7 +869,8 @@ private fun EditorialTopHeader(
                         state = backdropBlurState,
                         tint = baseBg.copy(alpha = if (backdropBlurState.isSupported) 0.56f else 0.84f),
                         blurRadius = 22.dp,
-                        progressiveTopFadeFraction = 0.30f,
+                        progressiveFadeFraction = 0.30f,
+                        progressiveFadeDirection = BlurFadeDirection.TOP,
                     )
                 } else {
                     Modifier.background(baseBg)
@@ -854,47 +890,15 @@ private fun EditorialTopHeader(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 600.dp)
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.Start,
             ) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    ReadyStatusIndicator(
-                        label = statusLabel,
-                        dotColor = statusColor,
-                    )
-
-                    Surface(
-                        shape = CircleShape,
-                        color = if (blurEnabled) extras.surfaceElevated.copy(alpha = 0.82f) else extras.surfaceElevated,
-                        border = BorderStroke(1.dp, extras.outlineSubtle),
-                        modifier = Modifier
-                            .heightIn(min = 44.dp)
-                            .clip(CircleShape)
-                            .clickable(onClick = onToggleTheme)
-                            .testTag("header_theme_toggle"),
-                    ) {
-                        Box(
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = if (isDarkActive) "Light" else "Dark",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    }
-                }
             }
         }
 
@@ -916,15 +920,29 @@ private fun FloatingPillBottomNav(
     modifier: Modifier = Modifier,
 ) {
     val extras = LocalSuperWhisperExtras.current
+    val baseBg = MaterialTheme.colorScheme.background
 
-    // Pure floating pill — zero solid background behind the navbar
+    // Bottom progressive blur fade mirroring the top bar (transparent when blur is off)
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .then(
+                if (blurEnabled) {
+                    Modifier.backdropBlurEffect(
+                        state = backdropBlurState,
+                        tint = baseBg.copy(alpha = if (backdropBlurState.isSupported) 0.56f else 0.82f),
+                        blurRadius = 22.dp,
+                        progressiveFadeFraction = 0.45f,
+                        progressiveFadeDirection = BlurFadeDirection.BOTTOM,
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .windowInsetsPadding(
                 WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
             )
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(start = 16.dp, end = 16.dp, top = if (blurEnabled) 24.dp else 10.dp, bottom = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Surface(

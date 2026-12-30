@@ -109,9 +109,27 @@ class FloatingOverlayService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP_SERVICE) {
-            stopSelfCleanly(disablePreference = true)
-            return START_NOT_STICKY
+        when (intent?.action) {
+            ACTION_STOP_SERVICE -> {
+                stopSelfCleanly(disablePreference = true)
+                return START_NOT_STICKY
+            }
+            ACTION_TOGGLE_PAUSE -> {
+                val nextPaused = !OverlayRuntimeState.status.value.isPaused
+                OverlayRuntimeState.setPaused(nextPaused)
+                updateNotification()
+                return START_STICKY
+            }
+            ACTION_PAUSE_SERVICE -> {
+                OverlayRuntimeState.setPaused(true)
+                updateNotification()
+                return START_STICKY
+            }
+            ACTION_RESUME_SERVICE -> {
+                OverlayRuntimeState.setPaused(false)
+                updateNotification()
+                return START_STICKY
+            }
         }
 
         if (!PermissionHelper.canDrawOverlays(this)) {
@@ -123,6 +141,7 @@ class FloatingOverlayService : Service() {
             return START_NOT_STICKY
         }
 
+        OverlayRuntimeState.setPaused(false)
         startAsForeground()
         attachOverlayIfNeeded()
         startKeyboardVisibilityObserver()
@@ -165,7 +184,13 @@ class FloatingOverlayService : Service() {
         }
     }
 
+    private fun updateNotification() {
+        getSystemService(NotificationManager::class.java)
+            ?.notify(NOTIFICATION_ID, buildNotification())
+    }
+
     private fun buildNotification(): Notification {
+        val isPaused = OverlayRuntimeState.status.value.isPaused
         val openIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
@@ -173,6 +198,16 @@ class FloatingOverlayService : Service() {
             this,
             0,
             openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        val pauseIntent = Intent(this, FloatingOverlayService::class.java).apply {
+            action = ACTION_TOGGLE_PAUSE
+        }
+        val pausePending = PendingIntent.getService(
+            this,
+            2,
+            pauseIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
@@ -189,11 +224,32 @@ class FloatingOverlayService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_bolo)
             .setColor(0xFF1701AE.toInt())
-            .setContentTitle(getString(R.string.notification_title))
-            .setContentText(getString(R.string.notification_text))
+            .setContentTitle(
+                if (isPaused) {
+                    getString(R.string.notification_paused_title)
+                } else {
+                    getString(R.string.notification_title)
+                },
+            )
+            .setContentText(
+                if (isPaused) {
+                    getString(R.string.notification_paused_text)
+                } else {
+                    getString(R.string.notification_text)
+                },
+            )
             .setOngoing(true)
             .setSilent(true)
             .setContentIntent(openPending)
+            .addAction(
+                0,
+                if (isPaused) {
+                    getString(R.string.notification_action_resume)
+                } else {
+                    getString(R.string.notification_action_pause)
+                },
+                pausePending,
+            )
             .addAction(0, getString(R.string.notification_action_stop), stopPending)
             .build()
     }
@@ -352,15 +408,29 @@ class FloatingOverlayService : Service() {
                 TextPasteAccessibilityService.isConnected,
                 TextPasteAccessibilityService.isKeyboardOpen,
                 TextPasteAccessibilityService.imeTopPx,
+                TextPasteAccessibilityService.isPaymentAppForeground,
+                OverlayRuntimeState.status,
                 phaseFlow,
-            ) { a11yConnected, keyboardOpen, imeTopPx, phase ->
-                ImeOverlayState(a11yConnected, keyboardOpen, imeTopPx, phase)
-            }.collect { state ->
+            ) { values ->
+                val a11yConnected = values[0] as Boolean
+                val keyboardOpen = values[1] as Boolean
+                val imeTopPx = values[2] as Int?
+                val paymentAppOpen = values[3] as Boolean
+                val status = values[4] as com.example.overlay.OverlayServiceStatus
+                val phase = values[5] as OverlayPhase
+                Triple(
+                    ImeOverlayState(a11yConnected, keyboardOpen, imeTopPx, phase),
+                    paymentAppOpen,
+                    status.isPaused,
+                )
+            }.collect { (state, paymentAppOpen, isPaused) ->
                 applyKeyboardVisibility(
                     a11yConnected = state.a11yConnected,
                     keyboardOpen = state.keyboardOpen,
                     imeTopPx = state.imeTopPx,
                     phase = state.phase,
+                    paymentAppOpen = paymentAppOpen,
+                    isPaused = isPaused,
                 )
             }
         }
@@ -371,6 +441,8 @@ class FloatingOverlayService : Service() {
         keyboardOpen: Boolean,
         imeTopPx: Int?,
         phase: OverlayPhase,
+        paymentAppOpen: Boolean = false,
+        isPaused: Boolean = false,
     ) {
         val view = overlayView ?: return
         val params = layoutParams ?: return
@@ -378,6 +450,8 @@ class FloatingOverlayService : Service() {
             phase = phase,
             a11yConnected = a11yConnected,
             keyboardOpen = keyboardOpen,
+            paymentAppForeground = paymentAppOpen,
+            isPaused = isPaused,
         )
 
         if (!visible) {
@@ -874,12 +948,19 @@ class FloatingOverlayService : Service() {
         private const val NOTIFICATION_ID = 4201
         const val ACTION_START_SERVICE = "com.example.action.START_OVERLAY"
         const val ACTION_STOP_SERVICE = "com.example.action.STOP_OVERLAY"
+        const val ACTION_TOGGLE_PAUSE = "com.example.action.TOGGLE_PAUSE_OVERLAY"
+        const val ACTION_PAUSE_SERVICE = "com.example.action.PAUSE_OVERLAY"
+        const val ACTION_RESUME_SERVICE = "com.example.action.RESUME_OVERLAY"
 
         internal fun shouldShowOverlay(
             phase: OverlayPhase,
             a11yConnected: Boolean,
             keyboardOpen: Boolean,
+            paymentAppForeground: Boolean = false,
+            isPaused: Boolean = false,
         ): Boolean = when {
+            isPaused -> false
+            paymentAppForeground && phase == OverlayPhase.COLLAPSED -> false
             phase != OverlayPhase.COLLAPSED -> true
             !a11yConnected -> true
             else -> keyboardOpen

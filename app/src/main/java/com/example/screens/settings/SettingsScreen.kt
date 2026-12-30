@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -64,6 +66,7 @@ import com.example.models.ThemeMode
 import com.example.ui.theme.LocalSuperWhisperExtras
 import com.example.utils.UpdateCheckResult
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     uiState: SettingsUiState,
@@ -83,6 +86,8 @@ fun SettingsScreen(
     onOpenUpdateUrl: (String) -> Unit,
     historyCount: Int = 0,
     onClearAllHistory: () -> Unit = {},
+    onPauseAutoPasteForPayments: () -> Unit = {},
+    onOpenAccessibilitySettings: () -> Unit = {},
     topContentPadding: Dp = 18.dp,
     bottomContentPadding: Dp = 18.dp,
     modifier: Modifier = Modifier,
@@ -269,14 +274,14 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "Choose light, dark, or follow your Android system preference.",
+                            text = "Choose light, dark, pure-black AMOLED, or follow your Android system preference.",
                             style = MaterialTheme.typography.bodySmall,
                             color = extras.textTertiary,
                         )
 
-                        Row(
+                        FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             ThemeMode.entries.forEach { mode ->
                                 val selected = prefs.themeMode == mode
@@ -635,6 +640,60 @@ fun SettingsScreen(
                 }
             }
 
+            // Card 5.5: Payment app compatibility
+            item {
+                val a11yEnabled = uiState.permissions.autoPasteEnabled
+                EditorialCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = "Payment app compatibility",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "Bolo! automatically hides the floating pill in common banking & UPI apps. If a payment app still refuses to open because Auto-Paste (Accessibility) is enabled, pause it here and re-enable it afterward.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = extras.textTertiary,
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    if (a11yEnabled) {
+                                        onPauseAutoPasteForPayments()
+                                    } else {
+                                        onOpenAccessibilitySettings()
+                                    }
+                                },
+                                shape = CircleShape,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                modifier = Modifier
+                                    .heightIn(min = 44.dp)
+                                    .testTag("settings_payment_a11y_toggle"),
+                            ) {
+                                Text(
+                                    text = if (a11yEnabled) "Pause Auto-Paste" else "Enable Auto-Paste",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = if (a11yEnabled) extras.statusWarning else MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                        Text(
+                            text = "Tip: You can also pause the floating pill from its notification or the Bolo! Quick Settings tile.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = extras.textTertiary,
+                        )
+                    }
+                }
+            }
+
             // Card 6: Updates (GitHub Releases)
             item {
                 val updateState = uiState.updateCheckResult
@@ -701,6 +760,64 @@ fun SettingsScreen(
                                     )
                                 }
                             }
+                        }
+                    }
+                }
+            }
+
+            // Card 7: Credits & open-source notices
+            item {
+                EditorialCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = "Credits",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "Bolo! v${BuildConfig.VERSION_NAME} — built by Code-Beaker for private, offline voice dictation.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        HorizontalDivider(color = extras.outlineSubtle)
+                        EnvironmentRow(
+                            label = "License",
+                            value = "GNU GPL v3.0 or later",
+                        )
+                        EnvironmentRow(
+                            label = "TinyASR",
+                            value = "Telegram / dkaraush (GPL-3.0-or-later)",
+                        )
+                        EnvironmentRow(
+                            label = "sherpa-onnx",
+                            value = "k2-fsa (Apache 2.0)",
+                        )
+                        EnvironmentRow(
+                            label = "Whisper",
+                            value = "OpenAI base.en via csukuangfj (MIT)",
+                        )
+                        EnvironmentRow(
+                            label = "Typography",
+                            value = "Google Sans Flex & Noto Serif (OFL 1.1)",
+                        )
+                        OutlinedButton(
+                            onClick = { onOpenUpdateUrl("https://github.com/Code-Beaker/bolo-app") },
+                            shape = CircleShape,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier
+                                .heightIn(min = 42.dp)
+                                .testTag("settings_credits_repo_button"),
+                        ) {
+                            Text(
+                                text = "View source on GitHub",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
                         }
                     }
                 }

@@ -170,7 +170,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun toggleQuickTheme() {
         val current = uiState.value.preferences.themeMode
-        val next = if (current == ThemeMode.DARK) ThemeMode.LIGHT else ThemeMode.DARK
+        val next = if (current == ThemeMode.DARK || current == ThemeMode.AMOLED) ThemeMode.LIGHT else ThemeMode.DARK
         setThemeMode(next)
     }
 
