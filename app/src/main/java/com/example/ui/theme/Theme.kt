@@ -68,6 +68,23 @@ private val DarkExtras = SuperWhisperExtras(
     statusWarningContainer = AmberContainerDark,
 )
 
+private val AmoledExtras = SuperWhisperExtras(
+    isDark = true,
+    surfaceElevated = AmoledSurfaceSubtle,
+    surfaceHigh = AmoledTableHeader,
+    tableHeader = AmoledTableHeader,
+    outlineSubtle = AmoledOutlineSubtle,
+    accentTerracotta = TerracottaDark,
+    accentTerracottaContainer = TerracottaContainerDark,
+    textTertiary = InkTertiaryDark,
+    statusReady = EmeraldReadyDark,
+    statusReadyContainer = EmeraldContainerDark,
+    statusStop = CrimsonStopDark,
+    statusStopContainer = CrimsonContainerDark,
+    statusWarning = AmberWarnDark,
+    statusWarningContainer = AmberContainerDark,
+)
+
 val LocalSuperWhisperExtras = staticCompositionLocalOf { LightExtras }
 
 private val LightColorScheme = lightColorScheme(
@@ -120,6 +137,31 @@ private val DarkColorScheme = darkColorScheme(
     onErrorContainer = CrimsonStopDark,
 )
 
+private val AmoledColorScheme = darkColorScheme(
+    primary = TerracottaDark,
+    onPrimary = AmoledBackground,
+    primaryContainer = TerracottaContainerDark,
+    onPrimaryContainer = InkPrimaryDark,
+    secondary = InkPrimaryDark,
+    onSecondary = AmoledBackground,
+    secondaryContainer = AmoledSurfaceSubtle,
+    onSecondaryContainer = InkPrimaryDark,
+    tertiary = EmeraldReadyDark,
+    onTertiary = AmoledBackground,
+    background = AmoledBackground,
+    onBackground = InkPrimaryDark,
+    surface = AmoledSurface,
+    onSurface = InkPrimaryDark,
+    surfaceVariant = AmoledSurfaceSubtle,
+    onSurfaceVariant = InkSecondaryDark,
+    outline = AmoledOutline,
+    outlineVariant = AmoledOutlineSubtle,
+    error = CrimsonStopDark,
+    onError = AmoledBackground,
+    errorContainer = CrimsonContainerDark,
+    onErrorContainer = CrimsonStopDark,
+)
+
 val SuperWhisperShapes = Shapes(
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(18.dp),
@@ -134,18 +176,29 @@ fun SuperWhisperTheme(
     accentColor: AccentColorOption = AccentColorOption.TERRACOTTA,
     content: @Composable () -> Unit,
 ) {
+    val useAmoled = themeMode == ThemeMode.AMOLED
     val useDark = when (themeMode) {
         ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
+        ThemeMode.DARK, ThemeMode.AMOLED -> true
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
     val accent = Color(if (useDark) accentColor.darkPrimary else accentColor.lightPrimary)
     val accentContainer = Color(if (useDark) accentColor.darkContainer else accentColor.lightContainer)
-    val colorScheme = (if (useDark) DarkColorScheme else LightColorScheme).copy(
+    val baseScheme = when {
+        useAmoled -> AmoledColorScheme
+        useDark -> DarkColorScheme
+        else -> LightColorScheme
+    }
+    val baseExtras = when {
+        useAmoled -> AmoledExtras
+        useDark -> DarkExtras
+        else -> LightExtras
+    }
+    val colorScheme = baseScheme.copy(
         primary = accent,
         primaryContainer = accentContainer,
     )
-    val extras = (if (useDark) DarkExtras else LightExtras).copy(
+    val extras = baseExtras.copy(
         accentTerracotta = accent,
         accentTerracottaContainer = accentContainer,
     )

@@ -59,12 +59,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.text.NumberFormat
+import java.util.Locale
 import com.example.components.AnimatedWaveform
 import com.example.components.TranscriptionRow
 import com.example.data.TranscriptionEntity
@@ -81,6 +85,7 @@ import com.example.utils.TimeFormatter
 fun HomeScreen(
     uiState: HomeUiState,
     onTapToSpeak: () -> Unit,
+    onOpenInsights: () -> Unit = {},
     onStartInlineDictation: () -> Unit,
     onToggleFloatingMic: () -> Unit,
     onOpenOverlayConfig: () -> Unit,
@@ -105,7 +110,6 @@ fun HomeScreen(
         uiState.dictationPhase == OverlayPhase.PAUSED ||
         uiState.dictationPhase == OverlayPhase.PREVIEW
 
-    var showTestPad by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
     var showClearAllDialog by remember { mutableStateOf(false) }
 
@@ -126,185 +130,72 @@ fun HomeScreen(
                 bottom = bottomContentPadding,
             ),
         ) {
-            // Primary desktop-matched Tap to Speak button
-            item(key = "tap_to_speak") {
-                val isRecording = uiState.dictationPhase == OverlayPhase.RECORDING
-                val isPaused = uiState.dictationPhase == OverlayPhase.PAUSED
-                val isProcessing = uiState.dictationPhase == OverlayPhase.PROCESSING
+            // Soft-gradient hero stat card showing total words spoken (tap to open Insights)
+            item(key = "words_spoken_hero") {
+                val accent = MaterialTheme.colorScheme.primary
+                val formattedWords = remember(uiState.totalWordsSpoken) {
+                    NumberFormat.getIntegerInstance(Locale.getDefault()).format(uiState.totalWordsSpoken)
+                }
+                val wordLabel = if (uiState.totalWordsSpoken == 1) "word spoken" else "words spoken"
+                val gradientBrush = remember(accent, extras.surfaceElevated) {
+                    Brush.linearGradient(
+                        colors = listOf(
+                            accent.copy(alpha = if (extras.isDark) 0.18f else 0.14f),
+                            accent.copy(alpha = if (extras.isDark) 0.06f else 0.05f),
+                            extras.surfaceElevated,
+                        ),
+                    )
+                }
+                val cardShape = RoundedCornerShape(24.dp)
 
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(64.dp)
-                        .clip(CircleShape)
-                        .clickable(
-                            enabled = !isProcessing && uiState.isModelReady,
-                            onClick = onTapToSpeak,
-                        )
-                        .testTag("home_tap_to_speak_button"),
-                    shape = CircleShape,
-                    color = extras.surfaceElevated,
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = when {
-                            isRecording -> extras.accentTerracotta
-                            else -> extras.outlineSubtle
-                        },
-                    ),
+                        .clip(cardShape)
+                        .clickable(onClick = onOpenInsights)
+                        .testTag("home_words_spoken_card"),
+                    shape = cardShape,
+                    color = androidx.compose.ui.graphics.Color.Transparent,
+                    border = BorderStroke(1.dp, accent.copy(alpha = if (extras.isDark) 0.28f else 0.20f)),
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 20.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        when {
-                            isRecording || isPaused -> {
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .clip(CircleShape)
-                                        .background(if (isPaused) extras.statusWarning else extras.statusStop),
-                                )
-                                Spacer(Modifier.width(12.dp))
-                                AnimatedWaveform(
-                                    isActive = isRecording,
-                                    barCount = 14,
-                                    accentStart = extras.accentTerracotta,
-                                    accentEnd = extras.accentTerracotta.copy(alpha = 0.68f),
-                                    inactiveColor = extras.textTertiary,
-                                    modifier = Modifier
-                                        .width(74.dp)
-                                        .height(22.dp),
-                                )
-                                Spacer(Modifier.width(12.dp))
-                                Text(
-                                    text = TimeFormatter.formatDuration(uiState.elapsedSeconds),
-                                    style = MonoTimerStyle.copy(
-                                        fontFamily = MaterialTheme.typography.labelLarge.fontFamily,
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Spacer(Modifier.width(14.dp))
-                                Text(
-                                    text = "Stop",
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = extras.statusStop,
-                                )
-                            }
-                            isProcessing -> {
-                                Text(
-                                    text = "Transcribing…",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = extras.textTertiary,
-                                )
-                            }
-                            else -> {
-                                Text(
-                                    text = "Tap to Speak",
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(10.dp))
-
-                Text(
-                    text = "Tap to record or use the floating waveform pill · auto-pastes via clipboard",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = extras.textTertiary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-
-            // Quiet secondary row: Floating mic toggle, Configure, Test pad toggle
-            item(key = "secondary_actions") {
-                Spacer(Modifier.height(16.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    OutlinedButton(
-                        onClick = onToggleFloatingMic,
-                        enabled = uiState.isServiceRunning || uiState.isModelReady,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(42.dp)
-                            .testTag("home_toggle_floating_button"),
-                        shape = CircleShape,
-                        border = BorderStroke(
-                            1.dp,
-                            if (uiState.isServiceRunning) extras.statusReady else MaterialTheme.colorScheme.outline,
-                        ),
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(if (uiState.isServiceRunning) extras.statusReady else extras.textTertiary),
-                        )
-                        Spacer(Modifier.width(7.dp))
-                        Text(
-                            text = if (uiState.isServiceRunning) "Pill active" else "Start pill",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-
-                    OutlinedButton(
-                        onClick = { showTestPad = !showTestPad },
-                        modifier = Modifier
-                            .height(42.dp)
-                            .testTag("home_test_pad_toggle"),
-                        shape = CircleShape,
-                        border = BorderStroke(
-                            1.dp,
-                            if (showTestPad) extras.accentTerracotta else MaterialTheme.colorScheme.outline,
-                        ),
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                    ) {
-                        Text(
-                            text = "Test pad",
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = if (showTestPad) FontWeight.Bold else FontWeight.SemiBold,
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-
-                    OutlinedButton(
-                        onClick = onOpenOverlayConfig,
-                        modifier = Modifier
-                            .height(42.dp)
-                            .testTag("home_configure_overlay_button"),
-                        shape = CircleShape,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                    ) {
-                        Text(
-                            text = "Overlay",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
-            }
-
-            // Expandable quick Test Pad (auto-shown when recording stops if text pasted or toggled)
-            item(key = "test_pad") {
-                AnimatedVisibility(visible = showTestPad || uiState.testPadText.isNotEmpty()) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 14.dp),
+                            .background(gradientBrush)
+                            .padding(horizontal = 24.dp, vertical = 26.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
+                        Text(
+                            text = formattedWords,
+                            style = MaterialTheme.typography.displaySmall.copy(
+                                fontFamily = MaterialTheme.typography.labelLarge.fontFamily,
+                                fontSize = 48.sp,
+                                lineHeight = 52.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = (-1.6).sp,
+                            ),
+                            color = accent,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = wordLabel,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            // Test Pad directly below the words-spoken hero card
+            item(key = "test_pad") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 18.dp),
+                ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -356,7 +247,6 @@ fun HomeScreen(
                                 cursorColor = extras.accentTerracotta,
                             ),
                         )
-                    }
                 }
             }
 

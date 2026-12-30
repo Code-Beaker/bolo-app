@@ -83,19 +83,27 @@ fun rememberBackdropBlurState(enabled: Boolean): BackdropBlurState {
 fun Modifier.backdropBlurSource(state: BackdropBlurState): Modifier =
     this.then(BackdropBlurSourceElement(state))
 
+enum class BlurFadeDirection {
+    NONE,
+    TOP,
+    BOTTOM,
+}
+
 fun Modifier.backdropBlurEffect(
     state: BackdropBlurState,
     tint: Color,
     blurRadius: Dp = 20.dp,
     shape: Shape? = null,
-    progressiveTopFadeFraction: Float = 0f,
+    progressiveFadeFraction: Float = 0f,
+    progressiveFadeDirection: BlurFadeDirection = BlurFadeDirection.TOP,
 ): Modifier = this.then(
     BackdropBlurEffectElement(
         state = state,
         tint = tint,
         blurRadius = blurRadius,
         shape = shape,
-        progressiveTopFadeFraction = progressiveTopFadeFraction,
+        progressiveFadeFraction = progressiveFadeFraction,
+        progressiveFadeDirection = if (progressiveFadeFraction > 0f) progressiveFadeDirection else BlurFadeDirection.NONE,
     ),
 )
 
@@ -138,11 +146,19 @@ private data class BackdropBlurEffectElement(
     val tint: Color,
     val blurRadius: Dp,
     val shape: Shape?,
-    val progressiveTopFadeFraction: Float,
+    val progressiveFadeFraction: Float,
+    val progressiveFadeDirection: BlurFadeDirection,
 ) : ModifierNodeElement<BackdropBlurEffectNode>() {
-    override fun create() = BackdropBlurEffectNode(state, tint, blurRadius, shape, progressiveTopFadeFraction)
+    override fun create() = BackdropBlurEffectNode(
+        state,
+        tint,
+        blurRadius,
+        shape,
+        progressiveFadeFraction,
+        progressiveFadeDirection,
+    )
     override fun update(node: BackdropBlurEffectNode) {
-        node.updateParams(state, tint, blurRadius, shape, progressiveTopFadeFraction)
+        node.updateParams(state, tint, blurRadius, shape, progressiveFadeFraction, progressiveFadeDirection)
     }
 
     override fun InspectorInfo.inspectableProperties() {
@@ -157,7 +173,8 @@ private class BackdropBlurEffectNode(
     private var tint: Color,
     private var blurRadius: Dp,
     private var shape: Shape?,
-    private var progressiveTopFadeFraction: Float,
+    private var progressiveFadeFraction: Float,
+    private var progressiveFadeDirection: BlurFadeDirection,
 ) : Modifier.Node(), DrawModifierNode, GlobalPositionAwareModifierNode {
 
     private var positionInRoot: Offset = Offset.Zero
@@ -186,6 +203,7 @@ private class BackdropBlurEffectNode(
         newRadius: Dp,
         newShape: Shape?,
         newFade: Float,
+        newDirection: BlurFadeDirection,
     ) {
         if (newState != state) {
             state.unregister(this)
@@ -195,7 +213,8 @@ private class BackdropBlurEffectNode(
         tint = newTint
         blurRadius = newRadius
         shape = newShape
-        progressiveTopFadeFraction = newFade
+        progressiveFadeFraction = newFade
+        progressiveFadeDirection = newDirection
         invalidateDraw()
     }
 
@@ -246,16 +265,28 @@ private class BackdropBlurEffectNode(
         }
 
         val targetShape = shape
-        if (progressiveTopFadeFraction > 0f) {
-            val fadeStart = (1f - progressiveTopFadeFraction).coerceIn(0f, 1f)
-            val maskBrush = Brush.verticalGradient(
-                0f to Color.Black,
-                fadeStart to Color.Black,
-                (fadeStart + (1f - fadeStart) * 0.55f) to Color.Black.copy(alpha = 0.52f),
-                1f to Color.Transparent,
-                startY = 0f,
-                endY = size.height,
-            )
+        if (progressiveFadeFraction > 0f && progressiveFadeDirection != BlurFadeDirection.NONE) {
+            val maskBrush = if (progressiveFadeDirection == BlurFadeDirection.TOP) {
+                val fadeStart = (1f - progressiveFadeFraction).coerceIn(0f, 1f)
+                Brush.verticalGradient(
+                    0f to Color.Black,
+                    fadeStart to Color.Black,
+                    (fadeStart + (1f - fadeStart) * 0.55f) to Color.Black.copy(alpha = 0.52f),
+                    1f to Color.Transparent,
+                    startY = 0f,
+                    endY = size.height,
+                )
+            } else {
+                val fadeEnd = progressiveFadeFraction.coerceIn(0f, 1f)
+                Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    (fadeEnd * 0.45f) to Color.Black.copy(alpha = 0.52f),
+                    fadeEnd to Color.Black,
+                    1f to Color.Black,
+                    startY = 0f,
+                    endY = size.height,
+                )
+            }
             val canvas = drawContext.canvas
             canvas.saveLayer(Rect(0f, 0f, size.width, size.height), Paint())
             drawLayer(bLayer)

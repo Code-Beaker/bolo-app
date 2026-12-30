@@ -49,11 +49,18 @@ class TextPasteAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // Privacy guarantee: only inspects window type (TYPE_INPUT_METHOD) and its screen bounds
-        // to show/hide the floating pill. Never reads, logs, or stores screen text or keystrokes.
+        // Privacy guarantee: only inspects window type (TYPE_INPUT_METHOD), IME bounds, and the
+        // active foreground package against a local payment-app pause list. Never reads, logs,
+        // or stores screen text or keystrokes.
         when (event?.eventType) {
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
+                val pkg = event.packageName?.toString()
+                if (!pkg.isNullOrEmpty() && pkg != packageName) {
+                    _isPaymentAppForeground.value = isKnownPaymentPackage(pkg)
+                }
+                updateKeyboardVisibility()
+            }
             AccessibilityEvent.TYPE_WINDOWS_CHANGED,
-            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
             AccessibilityEvent.TYPE_VIEW_FOCUSED,
             -> updateKeyboardVisibility()
         }
@@ -70,6 +77,7 @@ class TextPasteAccessibilityService : AccessibilityService() {
         }
         _isConnected.value = false
         _isKeyboardOpen.value = false
+        _isPaymentAppForeground.value = false
         _imeTopPx.value = null
         return super.onUnbind(intent)
     }
@@ -81,6 +89,7 @@ class TextPasteAccessibilityService : AccessibilityService() {
         }
         _isConnected.value = false
         _isKeyboardOpen.value = false
+        _isPaymentAppForeground.value = false
         _imeTopPx.value = null
         super.onDestroy()
     }
@@ -252,6 +261,55 @@ class TextPasteAccessibilityService : AccessibilityService() {
 
         private val _imeTopPx = MutableStateFlow<Int?>(null)
         val imeTopPx: StateFlow<Int?> = _imeTopPx.asStateFlow()
+
+        private val _isPaymentAppForeground = MutableStateFlow(false)
+        val isPaymentAppForeground: StateFlow<Boolean> = _isPaymentAppForeground.asStateFlow()
+
+        private val PAYMENT_APP_PACKAGES = setOf(
+            "com.google.android.apps.nbu.paisa.user", // Google Pay (India)
+            "com.google.android.apps.walletnfcrel",   // Google Wallet
+            "com.phonepe.app",                        // PhonePe
+            "net.one97.paytm",                        // Paytm
+            "in.org.npci.upiapp",                     // BHIM
+            "in.amazon.mShop.android.shopping",       // Amazon (Pay)
+            "com.dreamplug.androidapp",               // CRED
+            "com.mobikwik_new",                       // MobiKwik
+            "com.freecharge.android",                 // Freecharge
+            "money.super.payments",                   // super.money
+            "com.naviapp",                            // Navi
+            "indwin.c3.shareapp",                     // Slice
+            "money.jupiter",                          // Jupiter
+            "com.epifi.paisa",                        // Fi Money
+            "com.sbi.lotusintouch",                   // YONO SBI
+            "com.csam.icici.bank.imobile",            // iMobile Pay (ICICI)
+            "com.snapwork.hdfc",                      // HDFC Bank
+            "com.axis.mobile",                        // Axis Mobile
+            "com.msf.kbank.mobile",                   // Kotak 811 / Mobile Banking
+            "com.paypal.android.p2pmobile",           // PayPal
+            "com.venmo",                              // Venmo
+            "com.squareup.cash",                      // Cash App
+            "com.revolut.revolut",                    // Revolut
+            "com.transferwise.android",               // Wise
+        )
+
+        internal fun isKnownPaymentPackage(packageName: String): Boolean {
+            return packageName in PAYMENT_APP_PACKAGES
+        }
+
+        /**
+         * Politely disables this AccessibilityService using Android's official [disableSelf] API
+         * so strict banking/payment apps that refuse any enabled AccessibilityService can run.
+         * The user can re-enable Auto-Paste in System Accessibility Settings whenever ready.
+         */
+        fun disableForPayments(): Boolean {
+            val service = serviceRef?.get() ?: return false
+            service.disableSelf()
+            _isConnected.value = false
+            _isKeyboardOpen.value = false
+            _isPaymentAppForeground.value = false
+            _imeTopPx.value = null
+            return true
+        }
 
         internal fun isImeHeightVisible(imeHeightPx: Int, minHeightPx: Int): Boolean {
             return imeHeightPx >= minHeightPx

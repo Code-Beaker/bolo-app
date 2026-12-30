@@ -33,7 +33,12 @@
     <string name="notification_channel_desc">Keeps the Bolo! floating pill available when your keyboard is open.</string>
     <string name="notification_title">Bolo! is active</string>
     <string name="notification_text">Tap the floating pill when your keyboard is open to dictate.</string>
+    <string name="notification_paused_title">Bolo! is paused</string>
+    <string name="notification_paused_text">Floating pill hidden — tap Resume when ready.</string>
+    <string name="notification_action_pause">Pause</string>
+    <string name="notification_action_resume">Resume</string>
     <string name="notification_action_stop">Stop</string>
+    <string name="quick_tile_label">Bolo! Pill</string>
 
     <!-- Overlay & Dictation -->
     <string name="dictation_listening">Listening…</string>

@@ -41,6 +41,7 @@ data class HomeUiState(
     val permissions: PermissionStatus = PermissionStatus(),
     val historyEntries: List<TranscriptionEntity> = emptyList(),
     val totalHistoryCount: Int = 0,
+    val totalWordsSpoken: Int = 0,
     val historyQuery: String = "",
     val selectedHistoryEntry: TranscriptionEntity? = null,
     val testPadText: String = "",
@@ -101,12 +102,15 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             entries.filter { it.text.contains(trimmed, ignoreCase = true) }
         }
 
+        val totalWords = entries.sumOf { it.wordCount }
+
         HomeUiState(
             preferences = prefs,
             isServiceRunning = serviceStatus.isRunning,
             permissions = perms,
             historyEntries = filtered,
             totalHistoryCount = entries.size,
+            totalWordsSpoken = totalWords,
             historyQuery = query,
             selectedHistoryEntry = selected,
             testPadText = padText,

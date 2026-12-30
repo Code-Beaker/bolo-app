@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.update
 
 data class OverlayServiceStatus(
     val isRunning: Boolean = false,
+    val isPaused: Boolean = false,
     val lastError: String? = null,
 )
 
@@ -16,8 +17,16 @@ object OverlayRuntimeState {
 
     fun setRunning(running: Boolean, error: String? = null) {
         _status.update {
-            it.copy(isRunning = running, lastError = error)
+            it.copy(
+                isRunning = running,
+                isPaused = if (running) it.isPaused else false,
+                lastError = error,
+            )
         }
+    }
+
+    fun setPaused(paused: Boolean) {
+        _status.update { it.copy(isPaused = paused) }
     }
 
     fun clearError() {
