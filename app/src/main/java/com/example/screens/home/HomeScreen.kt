@@ -65,6 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalDensity
@@ -110,6 +111,7 @@ fun HomeScreen(
     onDismissDictation: () -> Unit,
     topContentPadding: Dp = 20.dp,
     bottomContentPadding: Dp = 20.dp,
+    animateHeroGradient: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val extras = LocalSuperWhisperExtras.current
@@ -144,27 +146,23 @@ fun HomeScreen(
                     NumberFormat.getIntegerInstance(Locale.getDefault()).format(uiState.totalWordsSpoken)
                 }
                 val wordLabel = if (uiState.totalWordsSpoken == 1) "word spoken" else "words spoken"
-                val infiniteTransition = rememberInfiniteTransition(label = "hero_gradient_motion")
-                val drift by infiniteTransition.animateFloat(
-                    initialValue = 0f,
-                    targetValue = 1f,
-                    animationSpec = infiniteRepeatable(
-                        animation = tween(durationMillis = 6500, easing = FastOutSlowInEasing),
-                        repeatMode = RepeatMode.Reverse,
-                    ),
-                    label = "hero_gradient_drift",
-                )
-                val startOffset = Offset(x = drift * 140f, y = drift * 80f)
-                val endOffset = Offset(x = 900f - drift * 180f, y = 420f - drift * 90f)
-                val gradientBrush = Brush.linearGradient(
-                    colors = listOf(
-                        accent.copy(alpha = if (extras.isDark) 0.18f else 0.14f),
-                        accent.copy(alpha = if (extras.isDark) 0.06f else 0.05f),
-                        extras.surfaceElevated,
-                    ),
-                    start = startOffset,
-                    end = endOffset,
-                )
+                val driftState = if (animateHeroGradient) {
+                    val infiniteTransition = rememberInfiniteTransition(label = "hero_gradient_motion")
+                    infiniteTransition.animateFloat(
+                        initialValue = 0f,
+                        targetValue = 1f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(durationMillis = 6500, easing = FastOutSlowInEasing),
+                            repeatMode = RepeatMode.Reverse,
+                        ),
+                        label = "hero_gradient_drift",
+                    )
+                } else {
+                    remember { mutableStateOf(0f) }
+                }
+                val colorTop = accent.copy(alpha = if (extras.isDark) 0.18f else 0.14f)
+                val colorMid = accent.copy(alpha = if (extras.isDark) 0.06f else 0.05f)
+                val colorBase = extras.surfaceElevated
                 val cardShape = RoundedCornerShape(24.dp)
 
                 Surface(
@@ -180,7 +178,18 @@ fun HomeScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(gradientBrush)
+                            .drawBehind {
+                                val d = driftState.value
+                                val brush = Brush.linearGradient(
+                                    colors = listOf(colorTop, colorMid, colorBase),
+                                    start = Offset(x = d * size.width * 0.22f, y = d * size.height * 0.25f),
+                                    end = Offset(
+                                        x = size.width * (1f - d * 0.22f),
+                                        y = size.height * (1f - d * 0.25f),
+                                    ),
+                                )
+                                drawRect(brush = brush)
+                            }
                             .padding(horizontal = 24.dp, vertical = 26.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp),

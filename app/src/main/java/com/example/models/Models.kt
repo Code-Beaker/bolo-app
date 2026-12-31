@@ -83,11 +83,25 @@ enum class TranscriptionSource(val label: String) {
 enum class DictationLanguage(val code: String, val displayName: String) {
     ENGLISH("en-US", "English (US)"),
     ENGLISH_UK("en-GB", "English (UK)"),
+    MALAYALAM("ml-IN", "Malayalam"),
+    HINDI("hi-IN", "Hindi"),
+    TAMIL("ta-IN", "Tamil"),
+    TELUGU("te-IN", "Telugu"),
+    KANNADA("kn-IN", "Kannada"),
+    MARATHI("mr-IN", "Marathi"),
+    URDU("ur-IN", "Urdu"),
+    GUJARATI("gu-IN", "Gujarati"),
+    BENGALI("bn-IN", "Bengali"),
+    PUNJABI("pa-IN", "Punjabi"),
+    SINHALA("si-LK", "Sinhala"),
+    ODIA("or-IN", "Odia"),
+    ASSAMESE("as-IN", "Assamese"),
     SPANISH("es-ES", "Spanish"),
+    ITALIAN("it-IT", "Italian"),
+    PORTUGUESE("pt-BR", "Portuguese"),
     FRENCH("fr-FR", "French"),
     GERMAN("de-DE", "German"),
     JAPANESE("ja-JP", "Japanese"),
-    HINDI("hi-IN", "Hindi"),
 }
 
 enum class OverlayPhase {

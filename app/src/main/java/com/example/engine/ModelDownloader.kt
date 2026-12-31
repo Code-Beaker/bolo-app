@@ -30,6 +30,7 @@ enum class SpeechModelBackend(
     val dirName: String,
     val baseUrl: String,
     val files: List<ModelFileSpec>,
+    val supportedLanguages: List<String> = emptyList(),
 ) {
     WHISPER_BASE_EN(
         id = "whisper_base_en",
@@ -61,6 +62,7 @@ enum class SpeechModelBackend(
         subtitle = "EN / ES / IT / PT · ultra-light & fast",
         dirName = "model_tinyasr",
         baseUrl = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/",
+        supportedLanguages = listOf("en", "es", "it", "pt"),
         files = listOf(
             ModelFileSpec(
                 fileName = "en-es-it-pt.tzf.gz",
@@ -82,6 +84,7 @@ enum class SpeechModelBackend(
         subtitle = "Malayalam / Tamil / Telugu / Kannada",
         dirName = "model_tinyasr_ta_te_kn_ml",
         baseUrl = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/",
+        supportedLanguages = listOf("ml", "ta", "te", "kn"),
         files = listOf(
             ModelFileSpec(
                 fileName = "ta-te-kn-ml.tzf.gz",
@@ -103,6 +106,7 @@ enum class SpeechModelBackend(
         subtitle = "Hindi / Marathi / Urdu",
         dirName = "model_tinyasr_hi_mr_ur",
         baseUrl = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/",
+        supportedLanguages = listOf("hi", "mr", "ur"),
         files = listOf(
             ModelFileSpec(
                 fileName = "hi-mr-ur.tzf.gz",
@@ -124,6 +128,7 @@ enum class SpeechModelBackend(
         subtitle = "Gujarati / Bengali / Punjabi / Sinhala / Odia / Assamese",
         dirName = "model_tinyasr_gu_bn_pa_si_or_as",
         baseUrl = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/",
+        supportedLanguages = listOf("gu", "bn", "pa", "si", "or", "as"),
         files = listOf(
             ModelFileSpec(
                 fileName = "gu-bn-pa-si-or-as.tzf.gz",
@@ -145,6 +150,7 @@ enum class SpeechModelBackend(
         subtitle = "Bengali · dedicated pack",
         dirName = "model_tinyasr_bn",
         baseUrl = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/",
+        supportedLanguages = listOf("bn"),
         files = listOf(
             ModelFileSpec(
                 fileName = "bn.tzf.gz",
