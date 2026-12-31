@@ -425,6 +425,7 @@ fun SuperWhisperRoot(
                                     uiState = homeState,
                                     topContentPadding = topOverlayPadding,
                                     bottomContentPadding = bottomOverlayPadding,
+                                    animateHeroGradient = pagerState.currentPage == 0 && !pagerState.isScrollInProgress,
                                     onTapToSpeak = {
                                         if (!isModelReady) return@HomeScreen
                                         val needsMic = homeState.dictationPhase == OverlayPhase.COLLAPSED ||

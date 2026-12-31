@@ -150,7 +150,7 @@ class TinyAsrTranscriptionEngine(
             return@withContext Result.failure(err)
         }
 
-        val lang = mapLanguageCode(languageCode)
+        val lang = mapLanguageCode(languageCode, backend)
         val rawJsonLines = decodeMutex.withLock {
             runCatching {
                 TinyAsrNative.nativeTranscribeFile(handle, lang, samples)
@@ -218,9 +218,13 @@ class TinyAsrTranscriptionEngine(
     companion object {
         private const val TAG = "TinyAsrEngine"
 
-        internal fun mapLanguageCode(languageCode: String): String {
+        internal fun mapLanguageCode(
+            languageCode: String,
+            backend: SpeechModelBackend = SpeechModelBackend.TINYASR_EN_ES_IT_PT,
+        ): String {
+            val supported = backend.supportedLanguages.ifEmpty { listOf("en", "es", "it", "pt") }
             val prefix = languageCode.substringBefore('-').lowercase()
-            return if (prefix in setOf("en", "es", "it", "pt")) prefix else "en"
+            return if (prefix in supported) prefix else supported.first()
         }
 
         internal fun parseTranscriptJson(rawLines: String): String {
