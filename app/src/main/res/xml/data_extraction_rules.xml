@@ -7,6 +7,10 @@
         <include domain="file" path="datastore/" />
         <exclude domain="file" path="model/" />
         <exclude domain="file" path="model_tinyasr/" />
+        <exclude domain="file" path="model_tinyasr_ta_te_kn_ml/" />
+        <exclude domain="file" path="model_tinyasr_hi_mr_ur/" />
+        <exclude domain="file" path="model_tinyasr_gu_bn_pa_si_or_as/" />
+        <exclude domain="file" path="model_tinyasr_bn/" />
     </cloud-backup>
     <device-transfer>
         <include domain="database" path="superwhisper.db" />
@@ -15,5 +19,9 @@
         <include domain="file" path="datastore/" />
         <exclude domain="file" path="model/" />
         <exclude domain="file" path="model_tinyasr/" />
+        <exclude domain="file" path="model_tinyasr_ta_te_kn_ml/" />
+        <exclude domain="file" path="model_tinyasr_hi_mr_ur/" />
+        <exclude domain="file" path="model_tinyasr_gu_bn_pa_si_or_as/" />
+        <exclude domain="file" path="model_tinyasr_bn/" />
     </device-transfer>
 </data-extraction-rules>

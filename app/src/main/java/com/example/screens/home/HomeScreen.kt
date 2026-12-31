@@ -1,6 +1,12 @@
 package com.example.screens.home
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -59,6 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -137,15 +144,27 @@ fun HomeScreen(
                     NumberFormat.getIntegerInstance(Locale.getDefault()).format(uiState.totalWordsSpoken)
                 }
                 val wordLabel = if (uiState.totalWordsSpoken == 1) "word spoken" else "words spoken"
-                val gradientBrush = remember(accent, extras.surfaceElevated) {
-                    Brush.linearGradient(
-                        colors = listOf(
-                            accent.copy(alpha = if (extras.isDark) 0.18f else 0.14f),
-                            accent.copy(alpha = if (extras.isDark) 0.06f else 0.05f),
-                            extras.surfaceElevated,
-                        ),
-                    )
-                }
+                val infiniteTransition = rememberInfiniteTransition(label = "hero_gradient_motion")
+                val drift by infiniteTransition.animateFloat(
+                    initialValue = 0f,
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 6500, easing = FastOutSlowInEasing),
+                        repeatMode = RepeatMode.Reverse,
+                    ),
+                    label = "hero_gradient_drift",
+                )
+                val startOffset = Offset(x = drift * 140f, y = drift * 80f)
+                val endOffset = Offset(x = 900f - drift * 180f, y = 420f - drift * 90f)
+                val gradientBrush = Brush.linearGradient(
+                    colors = listOf(
+                        accent.copy(alpha = if (extras.isDark) 0.18f else 0.14f),
+                        accent.copy(alpha = if (extras.isDark) 0.06f else 0.05f),
+                        extras.surfaceElevated,
+                    ),
+                    start = startOffset,
+                    end = endOffset,
+                )
                 val cardShape = RoundedCornerShape(24.dp)
 
                 Surface(

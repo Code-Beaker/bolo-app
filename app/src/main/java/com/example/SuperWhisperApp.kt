@@ -30,16 +30,19 @@ class AppContainer(application: Application) {
         ModelDownloader(application, appScope)
     val switchableEngine: SwitchableTranscriptionEngine = SwitchableTranscriptionEngine(
         scope = appScope,
-        engines = mapOf(
-            SpeechModelBackend.WHISPER_BASE_EN to SherpaOnnxTranscriptionEngine(
-                modelDir = modelDownloader.dirFor(SpeechModelBackend.WHISPER_BASE_EN),
-                scope = appScope,
-            ),
-            SpeechModelBackend.TINYASR_EN_ES_IT_PT to TinyAsrTranscriptionEngine(
-                modelDir = modelDownloader.dirFor(SpeechModelBackend.TINYASR_EN_ES_IT_PT),
-                scope = appScope,
-            ),
-        ),
+        engines = SpeechModelBackend.entries.associateWith { backend ->
+            when (backend) {
+                SpeechModelBackend.WHISPER_BASE_EN -> SherpaOnnxTranscriptionEngine(
+                    modelDir = modelDownloader.dirFor(backend),
+                    scope = appScope,
+                )
+                else -> TinyAsrTranscriptionEngine(
+                    modelDir = modelDownloader.dirFor(backend),
+                    scope = appScope,
+                    backend = backend,
+                )
+            }
+        },
         initialBackend = modelDownloader.selectedBackend.value,
     )
     val transcriptionEngine: TranscriptionEngine = switchableEngine

@@ -76,6 +76,90 @@ enum class SpeechModelBackend(
             ),
         ),
     ),
+    TINYASR_TA_TE_KN_ML(
+        id = "tinyasr_ta_te_kn_ml",
+        displayName = "TinyASR South India (int4)",
+        subtitle = "Malayalam / Tamil / Telugu / Kannada",
+        dirName = "model_tinyasr_ta_te_kn_ml",
+        baseUrl = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/",
+        files = listOf(
+            ModelFileSpec(
+                fileName = "ta-te-kn-ml.tzf.gz",
+                sizeBytes = 38_749_394L,
+                sha256 = "650a602c38c3472f0edc7aed79419fa059dc1b8887dc2e49e2333503add04853",
+                unzippedFileName = "ta-te-kn-ml.tzf",
+            ),
+            ModelFileSpec(
+                fileName = "silero_vad.onnx.gz",
+                sizeBytes = 1_936_861L,
+                sha256 = "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13",
+                unzippedFileName = "silero_vad.onnx",
+            ),
+        ),
+    ),
+    TINYASR_HI_MR_UR(
+        id = "tinyasr_hi_mr_ur",
+        displayName = "TinyASR Hindi / Marathi / Urdu (int4)",
+        subtitle = "Hindi / Marathi / Urdu",
+        dirName = "model_tinyasr_hi_mr_ur",
+        baseUrl = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/",
+        files = listOf(
+            ModelFileSpec(
+                fileName = "hi-mr-ur.tzf.gz",
+                sizeBytes = 31_845_582L,
+                sha256 = "e3e961db0dfb0fc7508b70015280a1e7aae97d5a458840ca08b7d475e59a94ed",
+                unzippedFileName = "hi-mr-ur.tzf",
+            ),
+            ModelFileSpec(
+                fileName = "silero_vad.onnx.gz",
+                sizeBytes = 1_936_861L,
+                sha256 = "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13",
+                unzippedFileName = "silero_vad.onnx",
+            ),
+        ),
+    ),
+    TINYASR_GU_BN_PA_SI_OR_AS(
+        id = "tinyasr_gu_bn_pa_si_or_as",
+        displayName = "TinyASR East & West India (int4)",
+        subtitle = "Gujarati / Bengali / Punjabi / Sinhala / Odia / Assamese",
+        dirName = "model_tinyasr_gu_bn_pa_si_or_as",
+        baseUrl = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/",
+        files = listOf(
+            ModelFileSpec(
+                fileName = "gu-bn-pa-si-or-as.tzf.gz",
+                sizeBytes = 38_290_793L,
+                sha256 = "5199fb8981ed019731d7baa1b078043607814b9c10ee76f0ef741a4583d9c83d",
+                unzippedFileName = "gu-bn-pa-si-or-as.tzf",
+            ),
+            ModelFileSpec(
+                fileName = "silero_vad.onnx.gz",
+                sizeBytes = 1_936_861L,
+                sha256 = "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13",
+                unzippedFileName = "silero_vad.onnx",
+            ),
+        ),
+    ),
+    TINYASR_BN(
+        id = "tinyasr_bn",
+        displayName = "TinyASR Bengali (int4)",
+        subtitle = "Bengali · dedicated pack",
+        dirName = "model_tinyasr_bn",
+        baseUrl = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/",
+        files = listOf(
+            ModelFileSpec(
+                fileName = "bn.tzf.gz",
+                sizeBytes = 35_834_382L,
+                sha256 = "acf676cdf33b97072f83224a5af7af105f1a4d86d7e448b6a4afc5d387cba791",
+                unzippedFileName = "bn.tzf",
+            ),
+            ModelFileSpec(
+                fileName = "silero_vad.onnx.gz",
+                sizeBytes = 1_936_861L,
+                sha256 = "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13",
+                unzippedFileName = "silero_vad.onnx",
+            ),
+        ),
+    ),
     ;
 
     val totalDownloadBytes: Long get() = files.sumOf { it.sizeBytes }
