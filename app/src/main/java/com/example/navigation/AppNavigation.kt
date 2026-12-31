@@ -83,6 +83,9 @@ import androidx.navigation.compose.rememberNavController
 import com.example.SuperWhisperApp
 import com.example.components.BackdropBlurState
 import com.example.components.BlurFadeDirection
+import com.example.components.ChampagneGold
+import com.example.components.NewYearBadge
+import com.example.components.NewYearSeason
 import com.example.components.backdropBlurEffect
 import com.example.components.backdropBlurSource
 import com.example.components.rememberBackdropBlurState
@@ -865,13 +868,16 @@ private fun EditorialTopHeader(
                     .widthIn(max = 600.dp)
                     .padding(horizontal = 20.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Start,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
+                if (remember { NewYearSeason.isActive() }) {
+                    NewYearBadge()
+                }
             }
         }
 
@@ -918,10 +924,18 @@ private fun FloatingPillBottomNav(
             .padding(start = 16.dp, end = 16.dp, top = if (blurEnabled) 24.dp else 10.dp, bottom = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
+        val isNewYear = remember { NewYearSeason.isActive() }
         Surface(
             shape = CircleShape,
             color = if (blurEnabled) Color.Transparent else extras.surfaceElevated,
-            border = BorderStroke(1.dp, extras.outlineSubtle.copy(alpha = if (blurEnabled) 0.9f else 1f)),
+            border = BorderStroke(
+                1.dp,
+                if (isNewYear) {
+                    ChampagneGold.copy(alpha = if (extras.isDark) 0.42f else 0.50f)
+                } else {
+                    extras.outlineSubtle.copy(alpha = if (blurEnabled) 0.9f else 1f)
+                },
+            ),
             shadowElevation = if (blurEnabled) 8.dp else 6.dp,
             modifier = Modifier
                 .widthIn(max = 520.dp)

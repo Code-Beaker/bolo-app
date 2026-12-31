@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.components.EditorialCard
+import com.example.components.NewYearSeason
 import com.example.engine.ModelDownloader
 import com.example.engine.SpeechModelBackend
 import com.example.models.AccentColorOption
@@ -836,6 +837,13 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        if (remember { NewYearSeason.isActive() }) {
+                            Text(
+                                text = "🎉 Wishing you a Happy New Year ${NewYearSeason.displayYear()}!",
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                         HorizontalDivider(color = extras.outlineSubtle)
                         EnvironmentRow(
                             label = "License",
