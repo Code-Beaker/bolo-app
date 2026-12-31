@@ -202,6 +202,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         container.preferencesRepository.setBlurEffectsEnabled(enabled)
     }
 
+    fun setNewYearDecorationsEnabled(enabled: Boolean) = viewModelScope.launch {
+        container.preferencesRepository.setNewYearDecorationsEnabled(enabled)
+    }
+
     fun setLaunchAtStartupUiOnly(enabled: Boolean) = viewModelScope.launch {
         container.preferencesRepository.setLaunchAtStartupUiOnly(enabled)
     }

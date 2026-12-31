@@ -45,6 +45,7 @@ class PreferencesRepository(private val context: Context) {
         val AUTO_PASTE_ON_STOP = booleanPreferencesKey("auto_paste_on_stop")
         val MINIMAL_RECORDING_PILL = booleanPreferencesKey("minimal_recording_pill")
         val BLUR_EFFECTS_ENABLED = booleanPreferencesKey("blur_effects_enabled")
+        val NEW_YEAR_DECORATIONS_ENABLED = booleanPreferencesKey("new_year_decorations_enabled")
         val LAUNCH_AT_STARTUP_UI = booleanPreferencesKey("launch_at_startup_ui")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
@@ -80,6 +81,7 @@ class PreferencesRepository(private val context: Context) {
             autoPasteOnStop = prefs[Keys.AUTO_PASTE_ON_STOP] ?: true,
             minimalRecordingPill = prefs[Keys.MINIMAL_RECORDING_PILL] ?: false,
             blurEffectsEnabled = prefs[Keys.BLUR_EFFECTS_ENABLED] ?: true,
+            newYearDecorationsEnabled = prefs[Keys.NEW_YEAR_DECORATIONS_ENABLED] ?: true,
             launchAtStartupUiOnly = prefs[Keys.LAUNCH_AT_STARTUP_UI] ?: false,
             hasCompletedOnboarding = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
         )
@@ -150,6 +152,10 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setBlurEffectsEnabled(enabled: Boolean) {
         context.superWhisperDataStore.edit { it[Keys.BLUR_EFFECTS_ENABLED] = enabled }
+    }
+
+    suspend fun setNewYearDecorationsEnabled(enabled: Boolean) {
+        context.superWhisperDataStore.edit { it[Keys.NEW_YEAR_DECORATIONS_ENABLED] = enabled }
     }
 
     suspend fun setLaunchAtStartupUiOnly(enabled: Boolean) {

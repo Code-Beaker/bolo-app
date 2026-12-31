@@ -50,6 +50,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.components.NewYearGreetingChip
+import com.example.components.NewYearSeason
+import com.example.components.NewYearSparkleBackdrop
+import com.example.components.NewYearTwinkleStar
 import com.example.data.DictionaryWordEntity
 import com.example.ui.theme.LocalSuperWhisperExtras
 import com.example.ui.theme.SerifItalicEmptyStyle
@@ -69,16 +73,29 @@ fun DictionaryScreen(
     onDismissDialog: () -> Unit,
     topContentPadding: Dp = 18.dp,
     bottomContentPadding: Dp = 0.dp,
+    animateDecorations: Boolean = true,
+    showNewYearDecorations: Boolean = NewYearSeason.isActive(),
     modifier: Modifier = Modifier,
 ) {
     val extras = LocalSuperWhisperExtras.current
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
-        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        if (showNewYearDecorations) {
+            NewYearSparkleBackdrop(
+                animate = animateDecorations,
+                accentColor = MaterialTheme.colorScheme.primary,
+                isDark = extras.isDark,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
         LazyColumn(
             modifier = Modifier
                 .weight(1f)
@@ -95,6 +112,21 @@ fun DictionaryScreen(
             // Hotwords section
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (showNewYearDecorations) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            NewYearGreetingChip(
+                                label = "New Year ${NewYearSeason.displayYear()} Vocabulary",
+                                animate = animateDecorations,
+                            )
+                            NewYearTwinkleStar(animate = animateDecorations)
+                        }
+                    }
                     Text(
                         text = "Hotwords",
                         style = MaterialTheme.typography.titleSmall,
@@ -414,6 +446,7 @@ fun DictionaryScreen(
                 }
             }
         }
+    }
     }
 
     if (uiState.showAddDialog) {

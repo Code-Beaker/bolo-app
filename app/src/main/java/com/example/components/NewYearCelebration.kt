@@ -281,27 +281,108 @@ fun NewYearConfettiBurst(
 }
 
 /**
- * Subtle greeting pill placed inside the Home screen hero card during New Year week.
+ * Subtle animated greeting pill placed inside cards during New Year week.
+ * Features a twinkling 4-point star drawn in Canvas + gentle border shimmer.
  */
 @Composable
 fun NewYearGreetingChip(
-    year: Int = NewYearSeason.displayYear(),
+    label: String = "Happy New Year ${NewYearSeason.displayYear()}",
+    animate: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
+    val twinkle = if (animate) {
+        val transition = rememberInfiniteTransition(label = "ny_chip_twinkle")
+        transition.animateFloat(
+            initialValue = 0.65f,
+            targetValue = 1.15f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "ny_chip_star_scale",
+        )
+    } else {
+        remember { Animatable(1f).asState() }
+    }
+
     Surface(
         modifier = modifier,
         shape = CircleShape,
         color = ChampagneGold.copy(alpha = 0.14f),
-        border = BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.35f)),
+        border = BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.42f)),
     ) {
-        Text(
-            text = "Happy New Year $year ✨",
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.3.sp,
-            ),
-            color = ChampagneGold,
+        Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Canvas(
+                modifier = Modifier
+                    .size(10.dp)
+                    .graphicsLayer {
+                        val s = twinkle.value
+                        scaleX = s
+                        scaleY = s
+                        alpha = (0.6f + (s - 0.65f) * 0.8f).coerceIn(0.6f, 1f)
+                    },
+            ) {
+                drawFourPointStar(
+                    center = Offset(size.width / 2f, size.height / 2f),
+                    outerRadius = size.minDimension * 0.48f,
+                    color = ChampagneGold,
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.3.sp,
+                ),
+                color = ChampagneGold,
+            )
+        }
+    }
+}
+
+/**
+ * Compact twinkling 4-point gold star accent for card headers or section titles.
+ */
+@Composable
+fun NewYearTwinkleStar(
+    animate: Boolean = true,
+    sizeDp: Float = 13f,
+    modifier: Modifier = Modifier,
+) {
+    val scaleState = if (animate) {
+        val transition = rememberInfiniteTransition(label = "ny_inline_star")
+        transition.animateFloat(
+            initialValue = 0.72f,
+            targetValue = 1.18f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1750, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "ny_inline_star_scale",
+        )
+    } else {
+        remember { Animatable(1f).asState() }
+    }
+
+    Canvas(
+        modifier = modifier
+            .size(sizeDp.dp)
+            .graphicsLayer {
+                val s = scaleState.value
+                scaleX = s
+                scaleY = s
+                alpha = (0.55f + (s - 0.72f) * 0.9f).coerceIn(0.55f, 1f)
+                rotationZ = (s - 0.95f) * 28f
+            },
+    ) {
+        drawFourPointStar(
+            center = Offset(size.width / 2f, size.height / 2f),
+            outerRadius = size.minDimension * 0.48f,
+            color = ChampagneGold,
         )
     }
 }

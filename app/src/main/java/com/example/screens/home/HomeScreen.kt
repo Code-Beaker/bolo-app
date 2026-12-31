@@ -117,6 +117,7 @@ fun HomeScreen(
     topContentPadding: Dp = 20.dp,
     bottomContentPadding: Dp = 20.dp,
     animateHeroGradient: Boolean = true,
+    showNewYearDecorations: Boolean = NewYearSeason.isActive(),
     modifier: Modifier = Modifier,
 ) {
     val extras = LocalSuperWhisperExtras.current
@@ -126,8 +127,8 @@ fun HomeScreen(
 
     var showSearch by remember { mutableStateOf(false) }
     var showClearAllDialog by remember { mutableStateOf(false) }
-    val isNewYear = remember { NewYearSeason.isActive() }
-    var confettiTrigger by remember { mutableStateOf(if (isNewYear) 1 else 0) }
+    val isNewYear = showNewYearDecorations
+    var confettiTrigger by remember(isNewYear) { mutableStateOf(if (isNewYear) 1 else 0) }
 
     Box(
         modifier = modifier
@@ -248,7 +249,7 @@ fun HomeScreen(
                             )
                             if (isNewYear) {
                                 Spacer(Modifier.height(6.dp))
-                                NewYearGreetingChip()
+                                NewYearGreetingChip(animate = animateHeroGradient)
                             }
                         }
                     }

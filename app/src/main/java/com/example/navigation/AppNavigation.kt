@@ -374,6 +374,8 @@ fun SuperWhisperRoot(
         }
 
         val blurEnabled = settingsState.preferences.blurEffectsEnabled
+        val showNewYearDecorations = remember { NewYearSeason.isActive() } &&
+            settingsState.preferences.newYearDecorationsEnabled
         val backdropBlurState = rememberBackdropBlurState(enabled = blurEnabled)
         val safeDrawingPadding = WindowInsets.safeDrawing.asPaddingValues()
         val topOverlayPadding = safeDrawingPadding.calculateTopPadding() + 72.dp
@@ -429,6 +431,7 @@ fun SuperWhisperRoot(
                                     topContentPadding = topOverlayPadding,
                                     bottomContentPadding = bottomOverlayPadding,
                                     animateHeroGradient = pagerState.currentPage == 0 && !pagerState.isScrollInProgress,
+                                    showNewYearDecorations = showNewYearDecorations,
                                     onTapToSpeak = {
                                         if (!isModelReady) return@HomeScreen
                                         val needsMic = homeState.dictationPhase == OverlayPhase.COLLAPSED ||
@@ -527,6 +530,8 @@ fun SuperWhisperRoot(
                                         stats = insightsStats,
                                         topContentPadding = topOverlayPadding,
                                         bottomContentPadding = bottomOverlayPadding,
+                                        animateDecorations = pagerState.currentPage == 1 && !pagerState.isScrollInProgress,
+                                        showNewYearDecorations = showNewYearDecorations,
                                     )
                                 }
 
@@ -536,6 +541,8 @@ fun SuperWhisperRoot(
                                         uiState = dictionaryState,
                                         topContentPadding = topOverlayPadding,
                                         bottomContentPadding = bottomOverlayPadding,
+                                        animateDecorations = pagerState.currentPage == 2 && !pagerState.isScrollInProgress,
+                                        showNewYearDecorations = showNewYearDecorations,
                                         onHotwordsChange = { dictionaryViewModel.updateHotwords(it) },
                                         onContextPromptChange = { dictionaryViewModel.updateContextPrompt(it) },
                                         onSaveContextChanges = {
@@ -573,6 +580,8 @@ fun SuperWhisperRoot(
                                     uiState = settingsState,
                                     topContentPadding = topOverlayPadding,
                                     bottomContentPadding = bottomOverlayPadding,
+                                    animateDecorations = pagerState.currentPage == 3 && !pagerState.isScrollInProgress,
+                                    showNewYearDecorations = showNewYearDecorations,
                                     onOpenOverlayConfig = {
                                         navController.navigate(Routes.OVERLAY_CONFIG) {
                                             launchSingleTop = true
@@ -591,6 +600,7 @@ fun SuperWhisperRoot(
                                     onFontModeSelected = { settingsViewModel.setFontMode(it) },
                                     onAccentColorSelected = { settingsViewModel.setAccentColor(it) },
                                     onBlurEffectsChanged = { settingsViewModel.setBlurEffectsEnabled(it) },
+                                    onNewYearDecorationsChanged = { settingsViewModel.setNewYearDecorationsEnabled(it) },
                                     onLanguageSelected = { settingsViewModel.setDefaultLanguage(it) },
                                     onMicModeSelected = { settingsViewModel.setMicPermissionMode(it) },
                                     onAutoPasteOnStopChanged = { settingsViewModel.setAutoPasteOnStop(it) },
@@ -695,6 +705,7 @@ fun SuperWhisperRoot(
                     EditorialTopHeader(
                         title = "Bolo!",
                         blurEnabled = blurEnabled,
+                        showNewYearDecorations = showNewYearDecorations,
                         backdropBlurState = backdropBlurState,
                         modifier = Modifier.align(Alignment.TopCenter),
                     )
@@ -702,6 +713,7 @@ fun SuperWhisperRoot(
                     FloatingPillBottomNav(
                         selectedTabIndex = pagerState.currentPage,
                         blurEnabled = blurEnabled,
+                        showNewYearDecorations = showNewYearDecorations,
                         backdropBlurState = backdropBlurState,
                         onSelectTab = { index ->
                             scope.launch {
@@ -830,6 +842,7 @@ fun SuperWhisperRoot(
 private fun EditorialTopHeader(
     title: String,
     blurEnabled: Boolean,
+    showNewYearDecorations: Boolean,
     backdropBlurState: BackdropBlurState,
     modifier: Modifier = Modifier,
 ) {
@@ -875,7 +888,7 @@ private fun EditorialTopHeader(
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
-                if (remember { NewYearSeason.isActive() }) {
+                if (showNewYearDecorations) {
                     NewYearBadge()
                 }
             }
@@ -894,6 +907,7 @@ private fun EditorialTopHeader(
 private fun FloatingPillBottomNav(
     selectedTabIndex: Int,
     blurEnabled: Boolean,
+    showNewYearDecorations: Boolean,
     backdropBlurState: BackdropBlurState,
     onSelectTab: (Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -924,13 +938,12 @@ private fun FloatingPillBottomNav(
             .padding(start = 16.dp, end = 16.dp, top = if (blurEnabled) 24.dp else 10.dp, bottom = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        val isNewYear = remember { NewYearSeason.isActive() }
         Surface(
             shape = CircleShape,
             color = if (blurEnabled) Color.Transparent else extras.surfaceElevated,
             border = BorderStroke(
                 1.dp,
-                if (isNewYear) {
+                if (showNewYearDecorations) {
                     ChampagneGold.copy(alpha = if (extras.isDark) 0.42f else 0.50f)
                 } else {
                     extras.outlineSubtle.copy(alpha = if (blurEnabled) 0.9f else 1f)

@@ -55,8 +55,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
+import com.example.components.ChampagneGold
 import com.example.components.EditorialCard
 import com.example.components.NewYearSeason
+import com.example.components.NewYearSparkleBackdrop
+import com.example.components.NewYearTwinkleStar
 import com.example.engine.ModelDownloader
 import com.example.engine.SpeechModelBackend
 import com.example.models.AccentColorOption
@@ -77,6 +80,7 @@ fun SettingsScreen(
     onFontModeSelected: (FontMode) -> Unit,
     onAccentColorSelected: (AccentColorOption) -> Unit,
     onBlurEffectsChanged: (Boolean) -> Unit = {},
+    onNewYearDecorationsChanged: (Boolean) -> Unit = {},
     onLanguageSelected: (DictationLanguage) -> Unit,
     onMicModeSelected: (MicPermissionMode) -> Unit,
     onAutoPasteOnStopChanged: (Boolean) -> Unit,
@@ -91,6 +95,8 @@ fun SettingsScreen(
     onOpenAccessibilitySettings: () -> Unit = {},
     topContentPadding: Dp = 18.dp,
     bottomContentPadding: Dp = 18.dp,
+    animateDecorations: Boolean = true,
+    showNewYearDecorations: Boolean = NewYearSeason.isActive() && uiState.preferences.newYearDecorationsEnabled,
     modifier: Modifier = Modifier,
 ) {
     val extras = LocalSuperWhisperExtras.current
@@ -112,6 +118,14 @@ fun SettingsScreen(
             .background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.TopCenter,
     ) {
+        if (showNewYearDecorations) {
+            NewYearSparkleBackdrop(
+                animate = animateDecorations,
+                accentColor = MaterialTheme.colorScheme.primary,
+                isDark = extras.isDark,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -529,6 +543,57 @@ fun SettingsScreen(
                                 ),
                             )
                         }
+
+                        if (remember { NewYearSeason.isActive() }) {
+                            Spacer(Modifier.height(4.dp))
+                            HorizontalDivider(color = extras.outlineSubtle)
+                            Spacer(Modifier.height(2.dp))
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onNewYearDecorationsChanged(!prefs.newYearDecorationsEnabled) }
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Text(
+                                            text = "New Year decorations",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        if (showNewYearDecorations) {
+                                            NewYearTwinkleStar(animate = animateDecorations, sizeDp = 12f)
+                                        }
+                                    }
+                                    Text(
+                                        text = "Festive ${NewYearSeason.displayYear()} sparkles, confetti, and animated accents.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = extras.textTertiary,
+                                    )
+                                }
+                                Switch(
+                                    checked = prefs.newYearDecorationsEnabled,
+                                    onCheckedChange = onNewYearDecorationsChanged,
+                                    modifier = Modifier.testTag("settings_new_year_switch"),
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                        checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                        uncheckedThumbColor = extras.textTertiary,
+                                        uncheckedTrackColor = extras.surfaceElevated,
+                                        uncheckedBorderColor = MaterialTheme.colorScheme.outline,
+                                    ),
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -820,28 +885,40 @@ fun SettingsScreen(
 
             // Card 7: Credits & open-source notices
             item {
-                EditorialCard(modifier = Modifier.fillMaxWidth()) {
+                EditorialCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    borderColor = if (showNewYearDecorations) ChampagneGold.copy(alpha = 0.35f) else null,
+                ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Text(
-                            text = "Credits",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Credits",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            if (showNewYearDecorations) {
+                                NewYearTwinkleStar(animate = animateDecorations)
+                            }
+                        }
                         Text(
                             text = "Bolo! v${BuildConfig.VERSION_NAME} — built by Code-Beaker for private, offline voice dictation.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        if (remember { NewYearSeason.isActive() }) {
+                        if (showNewYearDecorations) {
                             Text(
                                 text = "🎉 Wishing you a Happy New Year ${NewYearSeason.displayYear()}!",
                                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.primary,
+                                color = ChampagneGold,
                             )
                         }
                         HorizontalDivider(color = extras.outlineSubtle)
