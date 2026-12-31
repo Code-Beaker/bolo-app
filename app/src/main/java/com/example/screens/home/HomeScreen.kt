@@ -78,6 +78,11 @@ import androidx.compose.ui.unit.sp
 import java.text.NumberFormat
 import java.util.Locale
 import com.example.components.AnimatedWaveform
+import com.example.components.ChampagneGold
+import com.example.components.NewYearConfettiBurst
+import com.example.components.NewYearGreetingChip
+import com.example.components.NewYearSeason
+import com.example.components.NewYearSparkleBackdrop
 import com.example.components.TranscriptionRow
 import com.example.data.TranscriptionEntity
 import com.example.models.DockSide
@@ -112,6 +117,7 @@ fun HomeScreen(
     topContentPadding: Dp = 20.dp,
     bottomContentPadding: Dp = 20.dp,
     animateHeroGradient: Boolean = true,
+    showNewYearDecorations: Boolean = NewYearSeason.isActive(),
     modifier: Modifier = Modifier,
 ) {
     val extras = LocalSuperWhisperExtras.current
@@ -121,6 +127,8 @@ fun HomeScreen(
 
     var showSearch by remember { mutableStateOf(false) }
     var showClearAllDialog by remember { mutableStateOf(false) }
+    val isNewYear = showNewYearDecorations
+    var confettiTrigger by remember(isNewYear) { mutableStateOf(if (isNewYear) 1 else 0) }
 
     Box(
         modifier = modifier
@@ -128,6 +136,14 @@ fun HomeScreen(
             .background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.TopCenter,
     ) {
+        if (isNewYear) {
+            NewYearSparkleBackdrop(
+                animate = animateHeroGradient,
+                accentColor = MaterialTheme.colorScheme.primary,
+                isDark = extras.isDark,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -169,13 +185,20 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(cardShape)
-                        .clickable(onClick = onOpenInsights)
+                        .clickable {
+                            if (isNewYear) confettiTrigger += 1
+                            onOpenInsights()
+                        }
                         .testTag("home_words_spoken_card"),
                     shape = cardShape,
                     color = androidx.compose.ui.graphics.Color.Transparent,
-                    border = BorderStroke(1.dp, accent.copy(alpha = if (extras.isDark) 0.28f else 0.20f)),
+                    border = BorderStroke(
+                        1.dp,
+                        if (isNewYear) ChampagneGold.copy(alpha = if (extras.isDark) 0.42f else 0.50f)
+                        else accent.copy(alpha = if (extras.isDark) 0.28f else 0.20f),
+                    ),
                 ) {
-                    Column(
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .drawBehind {
@@ -189,30 +212,46 @@ fun HomeScreen(
                                     ),
                                 )
                                 drawRect(brush = brush)
-                            }
-                            .padding(horizontal = 24.dp, vertical = 26.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                            },
                     ) {
-                        Text(
-                            text = formattedWords,
-                            style = MaterialTheme.typography.displaySmall.copy(
-                                fontFamily = MaterialTheme.typography.labelLarge.fontFamily,
-                                fontSize = 48.sp,
-                                lineHeight = 52.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = (-1.6).sp,
-                            ),
-                            color = accent,
-                            maxLines = 1,
-                        )
-                        Text(
-                            text = wordLabel,
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontWeight = FontWeight.Medium,
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        if (isNewYear) {
+                            NewYearConfettiBurst(
+                                triggerKey = confettiTrigger,
+                                accentColor = accent,
+                                modifier = Modifier.matchParentSize(),
+                            )
+                        }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp, vertical = 26.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = formattedWords,
+                                style = MaterialTheme.typography.displaySmall.copy(
+                                    fontFamily = MaterialTheme.typography.labelLarge.fontFamily,
+                                    fontSize = 48.sp,
+                                    lineHeight = 52.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = (-1.6).sp,
+                                ),
+                                color = accent,
+                                maxLines = 1,
+                            )
+                            Text(
+                                text = wordLabel,
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (isNewYear) {
+                                Spacer(Modifier.height(6.dp))
+                                NewYearGreetingChip(animate = animateHeroGradient)
+                            }
+                        }
                     }
                 }
             }

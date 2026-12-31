@@ -136,6 +136,7 @@ data class AppPreferences(
     val autoPasteOnStop: Boolean = true,
     val minimalRecordingPill: Boolean = false,
     val blurEffectsEnabled: Boolean = true,
+    val newYearDecorationsEnabled: Boolean = true,
     val launchAtStartupUiOnly: Boolean = false,
     val hasCompletedOnboarding: Boolean = false,
 )

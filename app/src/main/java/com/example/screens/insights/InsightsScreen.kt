@@ -38,7 +38,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.components.ChampagneGold
 import com.example.components.EditorialCard
+import com.example.components.NewYearGreetingChip
+import com.example.components.NewYearSeason
+import com.example.components.NewYearSparkleBackdrop
+import com.example.components.NewYearTwinkleStar
 import com.example.ui.theme.LocalSuperWhisperExtras
 import com.example.ui.theme.SerifItalicEmptyStyle
 import com.example.utils.TimeFormatter
@@ -48,6 +53,8 @@ fun InsightsScreen(
     stats: InsightsStats,
     topContentPadding: Dp = 18.dp,
     bottomContentPadding: Dp = 18.dp,
+    animateDecorations: Boolean = true,
+    showNewYearDecorations: Boolean = NewYearSeason.isActive(),
     modifier: Modifier = Modifier,
 ) {
     val extras = LocalSuperWhisperExtras.current
@@ -59,6 +66,14 @@ fun InsightsScreen(
             .background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.TopCenter,
     ) {
+        if (showNewYearDecorations) {
+            NewYearSparkleBackdrop(
+                animate = animateDecorations,
+                accentColor = accent,
+                isDark = extras.isDark,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -71,6 +86,23 @@ fun InsightsScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            // Subtle New Year banner chip
+            if (showNewYearDecorations) {
+                item(key = "ny_insights_chip") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        NewYearGreetingChip(
+                            label = "Your ${NewYearSeason.displayYear()} starts here",
+                            animate = animateDecorations,
+                        )
+                        NewYearTwinkleStar(animate = animateDecorations)
+                    }
+                }
+            }
+
             // Top summary grid
             item {
                 Row(
@@ -111,18 +143,30 @@ fun InsightsScreen(
 
             // Today snapshot
             item {
-                EditorialCard(modifier = Modifier.fillMaxWidth()) {
+                EditorialCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    borderColor = if (showNewYearDecorations) ChampagneGold.copy(alpha = 0.35f) else null,
+                ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Text(
-                            text = "Today",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Today",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            if (showNewYearDecorations) {
+                                NewYearTwinkleStar(animate = animateDecorations)
+                            }
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
