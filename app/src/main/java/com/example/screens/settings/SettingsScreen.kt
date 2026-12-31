@@ -99,6 +99,8 @@ fun SettingsScreen(
         mutableStateOf(uiState.activeBackend)
     }
     var modelMenuExpanded by remember { mutableStateOf(false) }
+    var themeMenuExpanded by remember { mutableStateOf(false) }
+    var fontMenuExpanded by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showMicModeDialog by remember { mutableStateOf(false) }
     var showClearHistoryDialog by remember { mutableStateOf(false) }
@@ -279,47 +281,72 @@ fun SettingsScreen(
                             color = extras.textTertiary,
                         )
 
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            ThemeMode.entries.forEach { mode ->
-                                val selected = prefs.themeMode == mode
-                                val shape = CircleShape
-                                Surface(
-                                    shape = shape,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.surface
-                                    },
-                                    border = if (selected) {
-                                        null
-                                    } else {
-                                        BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                                    },
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .clip(shape)
-                                        .clickable { onThemeSelected(mode) }
-                                        .testTag("settings_theme_${mode.name.lowercase()}"),
-                                ) {
-                                    Box(
-                                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(
-                                            text = mode.displayName,
-                                            style = MaterialTheme.typography.labelLarge.copy(
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                            ),
-                                            color = if (selected) {
-                                                MaterialTheme.colorScheme.onPrimary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurface
-                                            },
-                                        )
-                                    }
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            val shape = CircleShape
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .clip(shape)
+                                    .background(MaterialTheme.colorScheme.surface)
+                                    .border(1.dp, MaterialTheme.colorScheme.outline, shape)
+                                    .clickable { themeMenuExpanded = true }
+                                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                                    .testTag("settings_theme_dropdown"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = prefs.themeMode.displayName,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Icon(
+                                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                                    contentDescription = "Choose theme",
+                                    tint = extras.textTertiary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+
+                            DropdownMenu(
+                                expanded = themeMenuExpanded,
+                                onDismissRequest = { themeMenuExpanded = false },
+                                containerColor = MaterialTheme.colorScheme.surface,
+                            ) {
+                                ThemeMode.entries.forEach { mode ->
+                                    val selected = prefs.themeMode == mode
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = mode.displayName,
+                                                style = MaterialTheme.typography.bodySmall.copy(
+                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                ),
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                        },
+                                        onClick = {
+                                            onThemeSelected(mode)
+                                            themeMenuExpanded = false
+                                        },
+                                        trailingIcon = if (selected) {
+                                            {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Check,
+                                                    contentDescription = null,
+                                                    tint = extras.accentTerracotta,
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                            }
+                                        } else {
+                                            null
+                                        },
+                                        modifier = Modifier.testTag("settings_theme_${mode.name.lowercase()}"),
+                                    )
                                 }
                             }
                         }
@@ -338,47 +365,72 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = extras.textTertiary,
                         )
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            FontMode.entries.forEach { fontMode ->
-                                val selected = prefs.fontMode == fontMode
-                                val shape = CircleShape
-                                Surface(
-                                    shape = shape,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.surface
-                                    },
-                                    border = if (selected) {
-                                        null
-                                    } else {
-                                        BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                                    },
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .clip(shape)
-                                        .clickable { onFontModeSelected(fontMode) }
-                                        .testTag("settings_font_${fontMode.name.lowercase()}"),
-                                ) {
-                                    Box(
-                                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(
-                                            text = fontMode.displayName,
-                                            style = MaterialTheme.typography.labelLarge.copy(
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                            ),
-                                            color = if (selected) {
-                                                MaterialTheme.colorScheme.onPrimary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurface
-                                            },
-                                        )
-                                    }
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            val shape = CircleShape
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .clip(shape)
+                                    .background(MaterialTheme.colorScheme.surface)
+                                    .border(1.dp, MaterialTheme.colorScheme.outline, shape)
+                                    .clickable { fontMenuExpanded = true }
+                                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                                    .testTag("settings_font_dropdown"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = prefs.fontMode.displayName,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Icon(
+                                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                                    contentDescription = "Choose font",
+                                    tint = extras.textTertiary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+
+                            DropdownMenu(
+                                expanded = fontMenuExpanded,
+                                onDismissRequest = { fontMenuExpanded = false },
+                                containerColor = MaterialTheme.colorScheme.surface,
+                            ) {
+                                FontMode.entries.forEach { fontMode ->
+                                    val selected = prefs.fontMode == fontMode
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = fontMode.displayName,
+                                                style = MaterialTheme.typography.bodySmall.copy(
+                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                ),
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                        },
+                                        onClick = {
+                                            onFontModeSelected(fontMode)
+                                            fontMenuExpanded = false
+                                        },
+                                        trailingIcon = if (selected) {
+                                            {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Check,
+                                                    contentDescription = null,
+                                                    tint = extras.accentTerracotta,
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                            }
+                                        } else {
+                                            null
+                                        },
+                                        modifier = Modifier.testTag("settings_font_${fontMode.name.lowercase()}"),
+                                    )
                                 }
                             }
                         }

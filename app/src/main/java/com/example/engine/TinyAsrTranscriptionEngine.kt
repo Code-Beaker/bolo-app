@@ -27,13 +27,19 @@ import kotlin.math.sin
 class TinyAsrTranscriptionEngine(
     private val modelDir: File,
     private val scope: CoroutineScope,
+    private val backend: SpeechModelBackend = SpeechModelBackend.TINYASR_EN_ES_IT_PT,
 ) : TranscriptionEngine {
 
-    override val engineName: String = "Telegram TinyASR (en-es-it-pt, INT4)"
+    private val asrFileName: String = backend.files
+        .firstOrNull { it.finalFileName.endsWith(".tzf") }
+        ?.finalFileName
+        ?: "en-es-it-pt.tzf"
+
+    override val engineName: String = backend.displayName
     override val isSimulated: Boolean = false
 
     private val _modelState = MutableStateFlow<ModelLoadState>(
-        if (ModelDownloader.hasAllModelFiles(modelDir, SpeechModelBackend.TINYASR_EN_ES_IT_PT)) {
+        if (ModelDownloader.hasAllModelFiles(modelDir, backend)) {
             ModelLoadState.Loading
         } else {
             ModelLoadState.NotDownloaded
@@ -48,7 +54,7 @@ class TinyAsrTranscriptionEngine(
     private var loadDeferred: CompletableDeferred<Result<Long>>? = null
 
     override fun warmUp() {
-        if (!ModelDownloader.hasAllModelFiles(modelDir, SpeechModelBackend.TINYASR_EN_ES_IT_PT)) {
+        if (!ModelDownloader.hasAllModelFiles(modelDir, backend)) {
             _modelState.value = ModelLoadState.NotDownloaded
             return
         }
@@ -58,7 +64,7 @@ class TinyAsrTranscriptionEngine(
     }
 
     private suspend fun ensureModelLoaded(): Result<Long> {
-        if (!ModelDownloader.hasAllModelFiles(modelDir, SpeechModelBackend.TINYASR_EN_ES_IT_PT)) {
+        if (!ModelDownloader.hasAllModelFiles(modelDir, backend)) {
             _modelState.value = ModelLoadState.NotDownloaded
             return Result.failure(IllegalStateException("TinyASR model has not been downloaded yet."))
         }
@@ -70,7 +76,7 @@ class TinyAsrTranscriptionEngine(
             _modelState.value = ModelLoadState.Loading
             scope.launch(Dispatchers.IO) {
                 val result = runCatching {
-                    val asrFile = File(modelDir, "en-es-it-pt.tzf")
+                    val asrFile = File(modelDir, asrFileName)
                     val vadFile = File(modelDir, "silero_vad.onnx")
                     val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
                     val handle = TinyAsrNative.nativeLoad(

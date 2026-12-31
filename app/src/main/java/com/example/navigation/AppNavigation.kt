@@ -3,7 +3,6 @@ package com.example.navigation
 import android.app.Activity
 import android.Manifest
 import android.os.Build
-import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
@@ -11,7 +10,6 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.BorderStroke
@@ -58,7 +56,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -67,7 +64,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -111,7 +107,6 @@ import com.example.services.TextPasteAccessibilityService
 import com.example.utils.PermissionHelper
 import com.example.utils.UpdateCheckResult
 import com.example.utils.UpdateChecker
-import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
 
 object Routes {
@@ -411,42 +406,19 @@ fun SuperWhisperRoot(
                             slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { -it / 10 }
                     },
                     popExitTransition = {
-                        fadeOut(tween(150, easing = FastOutSlowInEasing)) +
-                            scaleOut(tween(220, easing = FastOutSlowInEasing), targetScale = 0.94f) +
-                            slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) { it / 8 }
+                        fadeOut(tween(140, easing = FastOutSlowInEasing)) +
+                            slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { it / 14 }
                     },
                     modifier = Modifier
                         .fillMaxSize()
                         .backdropBlurSource(backdropBlurState),
                 ) {
                     composable(Routes.MAIN_TABS) {
-                        var backProgress by remember { mutableFloatStateOf(0f) }
-                        PredictiveBackHandler(enabled = showEditorialChrome && pagerState.currentPage != 0) { progress ->
-                            try {
-                                progress.collect { backEvent ->
-                                    backProgress = backEvent.progress
-                                }
-                                backProgress = 0f
-                                pagerState.animateScrollToPage(
-                                    page = 0,
-                                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
-                                )
-                            } catch (_: CancellationException) {
-                                backProgress = 0f
-                            }
-                        }
                         HorizontalPager(
                             state = pagerState,
                             beyondViewportPageCount = 3,
                             key = { index -> editorialTabs[index].route },
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .graphicsLayer {
-                                    val s = 1f - (backProgress * 0.05f)
-                                    scaleX = s
-                                    scaleY = s
-                                    translationX = backProgress * 28.dp.toPx()
-                                },
+                            modifier = Modifier.fillMaxSize(),
                         ) { page ->
                             when (page) {
                                 0 -> HomeScreen(
