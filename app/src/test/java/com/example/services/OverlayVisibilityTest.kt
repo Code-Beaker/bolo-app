@@ -127,7 +127,7 @@ class OverlayVisibilityTest {
     @Test
     fun `formatActiveModelLabel displays real backend name and state`() {
         assertEquals(
-            "Telegram TinyASR (int4) · Ready",
+            "Telegram TinyASR English (int4) · Ready",
             SettingsUiState.formatActiveModelLabel(
                 backend = SpeechModelBackend.TINYASR_EN_ES_IT_PT,
                 loadState = ModelLoadState.Ready,

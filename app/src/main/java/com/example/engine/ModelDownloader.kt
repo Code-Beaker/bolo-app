@@ -58,17 +58,17 @@ enum class SpeechModelBackend(
     ),
     TINYASR_EN_ES_IT_PT(
         id = "tinyasr_en_es_it_pt",
-        displayName = "Telegram TinyASR (int4)",
-        subtitle = "EN / ES / IT / PT · ultra-light & fast",
+        displayName = "Telegram TinyASR English (int4)",
+        subtitle = "English · ~25% more accurate · built-in punctuation",
         dirName = "model_tinyasr",
         baseUrl = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/",
-        supportedLanguages = listOf("en", "es", "it", "pt"),
+        supportedLanguages = listOf("en"),
         files = listOf(
             ModelFileSpec(
-                fileName = "en-es-it-pt.tzf.gz",
-                sizeBytes = 32_201_841L,
-                sha256 = "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20",
-                unzippedFileName = "en-es-it-pt.tzf",
+                fileName = "en.tzf.gz",
+                sizeBytes = 35_370_459L,
+                sha256 = "90099a89382206519d84202a902d818cac6779187932e2b1f4571c48ba314574",
+                unzippedFileName = "en.tzf",
             ),
             ModelFileSpec(
                 fileName = "silero_vad.onnx.gz",

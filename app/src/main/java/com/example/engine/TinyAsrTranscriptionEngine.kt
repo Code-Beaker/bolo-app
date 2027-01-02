@@ -21,8 +21,8 @@ import kotlin.math.sin
 
 /**
  * Fully offline speech-to-text engine powered by Telegram's TinyASR (INT4)
- * runtime (`dkaraush/tinyasr`). Loads `en-es-it-pt.tzf` + `silero_vad.onnx`
- * from disk via `tinyasr_load_file` once on [Dispatchers.IO].
+ * runtime (`dkaraush/tinyasr`). Loads the pack's `.tzf` model (e.g. `en.tzf`) +
+ * `silero_vad.onnx` from disk via `tinyasr_load_file` once on [Dispatchers.IO].
  */
 class TinyAsrTranscriptionEngine(
     private val modelDir: File,
@@ -33,7 +33,7 @@ class TinyAsrTranscriptionEngine(
     private val asrFileName: String = backend.files
         .firstOrNull { it.finalFileName.endsWith(".tzf") }
         ?.finalFileName
-        ?: "en-es-it-pt.tzf"
+        ?: "en.tzf"
 
     override val engineName: String = backend.displayName
     override val isSimulated: Boolean = false
@@ -222,7 +222,7 @@ class TinyAsrTranscriptionEngine(
             languageCode: String,
             backend: SpeechModelBackend = SpeechModelBackend.TINYASR_EN_ES_IT_PT,
         ): String {
-            val supported = backend.supportedLanguages.ifEmpty { listOf("en", "es", "it", "pt") }
+            val supported = backend.supportedLanguages.ifEmpty { listOf("en") }
             val prefix = languageCode.substringBefore('-').lowercase()
             return if (prefix in supported) prefix else supported.first()
         }
