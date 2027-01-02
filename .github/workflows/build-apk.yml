@@ -67,7 +67,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: app/src/main/jniLibs/arm64-v8a/libtinyasr_jni.so
-          key: tinyasr-jni-arm64-${{ hashFiles('native/tinyasr_jni.c') }}
+          # Bump this key whenever upstream tinyasr changes format/ABI (v0.2.0 = tinyasr_version 11 / TZF8).
+          key: tinyasr-jni-arm64-v0.2.0-1aeee83-${{ hashFiles('native/tinyasr_jni.c') }}
 
       - name: Build libtinyasr_jni.so (arm64-v8a)
         if: steps.cache-tinyasr.outputs.cache-hit != 'true'

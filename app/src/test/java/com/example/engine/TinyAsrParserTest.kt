@@ -12,10 +12,10 @@ class TinyAsrParserTest {
 
     @Test
     fun `mapLanguageCode maps supported languages and defaults to pack primary language`() {
+        // Dedicated English pack (en.tzf v11) maps all English variants and other languages to en
         assertEquals("en", TinyAsrTranscriptionEngine.mapLanguageCode("en-US"))
-        assertEquals("es", TinyAsrTranscriptionEngine.mapLanguageCode("es-ES"))
-        assertEquals("it", TinyAsrTranscriptionEngine.mapLanguageCode("it-IT"))
-        assertEquals("pt", TinyAsrTranscriptionEngine.mapLanguageCode("pt-BR"))
+        assertEquals("en", TinyAsrTranscriptionEngine.mapLanguageCode("en-GB"))
+        assertEquals("en", TinyAsrTranscriptionEngine.mapLanguageCode("es-ES"))
         assertEquals("en", TinyAsrTranscriptionEngine.mapLanguageCode("ja-JP"))
 
         // South India pack (ta, te, kn, ml) defaults to ml when non-South-India language is selected
